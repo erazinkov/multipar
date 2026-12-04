@@ -331,8 +331,8 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
                                });
     auto min{(*itMin).y * 0.75};
     auto max{(*itMax).y * 1.25};
-//    auto min{19.0 * 0.75};
-//    auto max{19.0 * 1.25};
+//    auto min{19.0 * 0.95};
+//    auto max{19.0 * 1.05};
 
     std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 100, min, max, 100, min, max)};
     h2d_p.get()->SetStats(0);
@@ -473,6 +473,13 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
     std::vector<SubCategory> subCategories_zi
     {
 //        {
+//            "bad",
+//            {42, 44},
+//            kBlue,
+//            {},
+//            0.03248
+//        },
+//        {
 //            "all",
 //            {41, 42, 44, 45, 40, 43},
 //            kBlack,
@@ -493,13 +500,13 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
 //            {},
 //            0.03248
 //        },
-        {
-            "T,TC_zi",
-            {42},
-            kBrownCyan,
-            {},
-            0.04089
-        },
+//        {
+//            "T,TC_zi",
+//            {42},
+//            kBrownCyan,
+//            {},
+//            0.04089
+//        },
 //        {
 //            "K+KC+OC",
 //            {44, 45},
@@ -514,6 +521,13 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
 //            {},
 //            0.03466
 //        }
+        {
+            "410",
+            {410},
+            kBlue,
+            {},
+            0.03248
+        },
     };
 
     for (size_t i{0}; i < subCategories_zi.size(); i++) {
@@ -559,14 +573,23 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
 //            {},
 //            0.03489
 //        },
+//        {
+//            "other",
+//            {40, 43},
+//            kRed,
+//            {},
+//            0.03466
+//        }
         {
-            "other",
-            {40, 43},
-            kRed,
+            "410",
+            {410},
+            kBlue,
             {},
-            0.03466
-        }
+            0.03248
+        },
     };
+
+
 
     for (size_t i{0}; i < subCategories.size(); i++) {
         for (size_t j{0}; j < points_p.size(); ++j) {
@@ -576,6 +599,16 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
                 subCategories.at(i).points.emplace_back(p_);
 //                subCategories.at(i).points.emplace_back(points_p.at(j));
             }
+        }
+    }
+
+    for (const auto &subCategoriesItem : subCategories) {
+        std::ofstream ofs{subCategoriesItem.title + "_" + valueStr + "_results.csv", std::ios::app};
+        if (ofs.is_open()) {
+            for (const auto &subCategoriesItemPointsItem : subCategoriesItem.points) {
+                ofs << subCategoriesItemPointsItem.sample << " " << subCategoriesItemPointsItem.x << " " << subCategoriesItemPointsItem.y << std::endl;
+            }
+            ofs.close();
         }
     }
 
@@ -591,7 +624,7 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
             TMarker m{pointsItem.x, pointsItem.y, 21};
             m.SetMarkerSize(1.5);
             m.SetMarkerColorAlpha(subCategoriesItem.color, 1.0);
-            m.DrawClone("SAME");
+//            m.DrawClone("SAME");
         }
     }
 
@@ -604,7 +637,7 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
             l.SetTextAngle(90);
             l.SetTextAlign(12);
             l.SetTextSize(0.02);
-//            l.DrawClone("SAME");
+            l.DrawClone("SAME");
             TMarker m{pointsItem.x, pointsItem.y, 21};
             m.SetMarkerSize(1.5);
             m.SetMarkerColor(subCategoriesItem.color);
@@ -639,7 +672,7 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
         s.values.push_back({"avgY-avgX", doubleToString(avgXY.second - avgXY.first, 5)});
         s.values.push_back({"stdAbs", doubleToString(calculateStdAbsCon(subCategoriesItem.points), 5)});
 //        s.values.push_back({"stdAbsRep", doubleToString(calculateStdAbsRep(subCategoriesItem.points), 5)});
-//        s.values.push_back({"r", doubleToString(calculateCorr(subCategoriesItem.points), 5)});
+        s.values.push_back({"r", doubleToString(calculateCorr(subCategoriesItem.points), 5)});
 
         statistics.emplace_back(s);
     }
@@ -659,9 +692,9 @@ void process(const std::vector<Point> &points, const std::vector<Point> &points_
         s.values.push_back({"avgY-avgX", doubleToString(avgXY.second - avgXY.first, 5)});
         s.values.push_back({"stdAbsCon", doubleToString(calculateStdAbsCon(subCategoriesItem.points), 5)});
 //        s.values.push_back({"stdAbsRep", doubleToString(calculateStdAbsRep(subCategoriesItem.points), 5)});
-//        s.values.push_back({"r", doubleToString(calculateCorr(subCategoriesItem.points), 5)});
+        s.values.push_back({"r", doubleToString(calculateCorr(subCategoriesItem.points), 5)});
 
-        statistics.emplace_back(s);
+//        statistics.emplace_back(s);
     }
 
 //    std::ofstream ofs{"statistics.csv"};
@@ -824,7 +857,9 @@ int main()
 //    const auto fileName{"stroy/OF_data.cat53.csv"};
 //    const auto fileName{"stroy/OF_data.cat54.csv"};
 //    const auto fileName{"stroy/OF_data.cat6.csv"};
-    const auto fileName{"stroy/OF_data.cat4.csv"};
+//    const auto fileName{"stroy/OF_data.cat4.csv"};
+//    const auto fileName{"stroy/OF_data.cat410.csv"};
+    const auto fileName{"stroy/OF_data.grad.csv"};
     std::cout << fileName << std::endl;
 
     auto splitLineToStrs_ = [](const std::string& line) {
@@ -897,9 +932,14 @@ int main()
 //            {44, 45},
 //            {}
 //        },
+//        {
+//            "40_43",
+//            {40, 43},
+//            {}
+//        }
         {
-            "40_43",
-            {40, 43},
+            "410",
+            {410},
             {}
         }
     };
@@ -969,9 +1009,9 @@ int main()
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
         for (size_t j{0}; j < data_.size(); ++j) {
-            if (std::find(subCategoriesData.at(i).flags.begin(), subCategoriesData.at(i).flags.end(), data_.at(j).subCategory) != subCategoriesData.at(i).flags.end()) {
+//            if (std::find(subCategoriesData.at(i).flags.begin(), subCategoriesData.at(i).flags.end(), data_.at(j).subCategory) != subCategoriesData.at(i).flags.end()) {
                 subCategoriesData.at(i).data.emplace_back(data_.at(j));
-            }
+//            }
         }
     }
 
@@ -982,16 +1022,21 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesData_zi
     {
+        {
+            "bad",
+            {42, 44},
+            {}
+        },
 //        {
 //            "41_zi",
 //            {41},
 //            {}
 //        },
-        {
-            "42_zi",
-            {42},
-            {}
-        },
+//        {
+//            "42_zi",
+//            {42},
+//            {}
+//        },
 //        {
 //            "44_45_zi",
 //            {44, 45},
@@ -1001,18 +1046,24 @@ int main()
 //            "40_43_zi",
 //            {40, 43},
 //            {}
+//        },
+//        {
+//            "410",
+//            {410},
+//            {}
 //        }
     };
-
-//    const auto fileName_zi{"stroy/OF_data.subcat.ZI.csv"};
-//    const auto fileName_zi{"stroy/OF_data.Б7-2.csv"};
-    const auto fileName_zi{"stroy/OF_data.cat42.newest.csv"};
+//    const auto fileName_zi{"stroy/OF_data.cat410.csv"};
+    const auto fileName_zi{"stroy/OF_data.subcat.ZI.csv"};
+//    const auto fileName_zi{"stroy/OF_data.Б7-2.offline.csv"};
+//    const auto fileName_zi{"stroy/OF_data.cat42.newest.csv"};
+//    const auto fileName_zi{"stroy/OF_data.newest_bad_1.csv"};
     auto data_zi{getData_(fileName_zi, columnElement)};
     for (size_t i{0}; i < subCategoriesData_zi.size(); i++) {
         for (size_t j{0}; j < data_zi.size(); ++j) {
-            if (std::find(subCategoriesData_zi.at(i).flags.begin(), subCategoriesData_zi.at(i).flags.end(), data_zi.at(j).subCategory) != subCategoriesData_zi.at(i).flags.end()) {
+//            if (std::find(subCategoriesData_zi.at(i).flags.begin(), subCategoriesData_zi.at(i).flags.end(), data_zi.at(j).subCategory) != subCategoriesData_zi.at(i).flags.end()) {
                 subCategoriesData_zi.at(i).data.emplace_back(data_zi.at(j));
-            }
+//            }
         }
     }
 
@@ -1064,14 +1115,15 @@ int main()
                   0.00000e+00
             };
 //            const std::vector<double> parameters = {
-//                     8.60112e-01,
-//                     4.25135e-01,
-//                    -4.10488e+00,
-//                     9.17170e+01,
-//                     9.55916e-01,
-//                     9.47465e-01,
-//                     5.32751e-02,
-//            };
+//                1.08732e+00,
+//                5.44072e-01,
+//               -6.13573e+00,
+//                1.06681e+02,
+//                9.85254e-01,
+//                1.11927e+00,
+//                1.20606e+00,
+//           };
+
 
             auto setInitialParameters = [&parameters](TF1 *f){
                 for (auto it{parameters.begin()}; it != parameters.end(); it++) {
@@ -1115,7 +1167,7 @@ int main()
             c.get()->Print(psName.c_str());
             c.get()->Print((psName + ']').c_str());
             c.get()->Close();
-            std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
+            std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
             std::cout << "points_p_a ====== " <<  points_p_a.size() << std::endl;
             points_.insert(points_.end(), points_p_a.begin(), points_p_a.end());
 
@@ -1127,7 +1179,7 @@ int main()
                     idx_zi++;
             }
 
-            std::vector<Point> points_p_a_zi{getPredicatedPointsByType(data_zi, ChemResult::Type::A, f.get())};
+            std::vector<Point> points_p_a_zi{getPredicatedPointsByType(data_zi, ChemResult::Type::W, f.get())};
             points_zi.insert(points_zi.end(), points_p_a_zi.begin(), points_p_a_zi.end());
     }
 
@@ -1138,8 +1190,48 @@ int main()
 //        std::vector<Point> points_p_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
 
 
-        process(points_, points_zi, ChemResult::Type::A);
+//        process(points_, points_zi, ChemResult::Type::W);
 //        process(points_p_w, ChemResult::Type::W);
+
+        const double min{4.0};
+        const double max{12.0};
+
+        std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 20, min, max, 20, min, max)};
+        h2d_p.get()->SetStats(0);
+
+        std::vector<Point> points__;
+        points__.insert(points__.end(), points_.begin(), points_.end());
+        points__.insert(points__.end(), points_zi.begin(), points_zi.end());
+
+        for (const auto &pointsItem : points__) {
+            h2d_p.get()->Fill(pointsItem.chemResult.a.value(), pointsItem.chemResult.w.value());
+        }
+
+        auto set_plot_style = [](){
+            const Int_t NRGBs = 5;
+            const Int_t NCont = 50;
+            Double_t stops[NRGBs] = { 0.00, 0.34, 0.61, 0.84, 1.00 };
+            Double_t red[NRGBs]   = { 0.00, 0.00, 0.87, 1.00, 0.51 };
+            Double_t green[NRGBs] = { 0.00, 0.81, 1.00, 0.20, 0.00 };
+            Double_t blue[NRGBs]  = { 0.51, 1.00, 0.12, 0.00, 0.00 };
+            TColor::CreateGradientColorTable(NRGBs, stops, red, green, blue, NCont);
+            gStyle->SetNumberContours(NCont);
+
+        };
+
+        set_plot_style();
+
+        const std::string psName_p{"output_p_2d.pdf"};
+        std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
+        gPad->SetGrid(0, 0);
+        c_p.get()->Print((psName_p + '[').c_str());
+        h2d_p.get()->Draw("COLZ TEXT");
+        std::unique_ptr<TLine> dLine{new TLine(min, min, max, max)};
+        dLine.get()->Draw("SAME");
+        c_p.get()->Print(psName_p.c_str());
+        c_p.get()->Print((psName_p + ']').c_str());
+        c_p.get()->Close();
+
 
     //!!!
 
