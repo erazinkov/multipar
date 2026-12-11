@@ -857,9 +857,9 @@ int main()
 //    const auto fileName{"stroy/OF_data.cat53.csv"};
 //    const auto fileName{"stroy/OF_data.cat54.csv"};
 //    const auto fileName{"stroy/OF_data.cat6.csv"};
-//    const auto fileName{"stroy/OF_data.cat4.csv"};
+    const auto fileName{"stroy/OF_data.cat4.csv"};
 //    const auto fileName{"stroy/OF_data.cat410.csv"};
-    const auto fileName{"stroy/OF_data.grad.csv"};
+//    const auto fileName{"stroy/OF_data.grad.csv"};
     std::cout << fileName << std::endl;
 
     auto splitLineToStrs_ = [](const std::string& line) {
@@ -970,9 +970,9 @@ int main()
             getline(ifs, line);
             while (getline(ifs, line)) {
                 auto strs{splitLineToStrs_(line)};
-                if (isExclude(strs.at(0), excludeSamples)) {
-                    continue;
-                }
+//                if (isExclude(strs.at(0), excludeSamples)) {
+//                    continue;
+//                }
                 Data d;
                 FitResult fR;
                 for (const auto &[key, value] : columnElement)
@@ -1193,15 +1193,15 @@ int main()
 //        process(points_, points_zi, ChemResult::Type::W);
 //        process(points_p_w, ChemResult::Type::W);
 
-        const double min{4.0};
-        const double max{12.0};
+        const double min{4.0 + 0.2};
+        const double max{12.0 + 0.2};
 
         std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 20, min, max, 20, min, max)};
         h2d_p.get()->SetStats(0);
 
         std::vector<Point> points__;
         points__.insert(points__.end(), points_.begin(), points_.end());
-        points__.insert(points__.end(), points_zi.begin(), points_zi.end());
+//        points__.insert(points__.end(), points_zi.begin(), points_zi.end());
 
         for (const auto &pointsItem : points__) {
             h2d_p.get()->Fill(pointsItem.chemResult.a.value(), pointsItem.chemResult.w.value());
@@ -1225,6 +1225,10 @@ int main()
         std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
         gPad->SetGrid(0, 0);
         c_p.get()->Print((psName_p + '[').c_str());
+        std::stringstream tmp;
+        tmp.str("");tmp.clear();
+        tmp << "bin width: " <<  h2d_p.get()->GetXaxis()->GetBinWidth(1) << ", entries: " << h2d_p.get()->GetEntries() << ";A(%);W(%)";
+        h2d_p.get()->SetTitle(tmp.str().c_str());
         h2d_p.get()->Draw("COLZ TEXT");
         std::unique_ptr<TLine> dLine{new TLine(min, min, max, max)};
         dLine.get()->Draw("SAME");
