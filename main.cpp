@@ -31,7 +31,7 @@
 
 #include "calculationsaw.h"
 
-//#include "utils.h"
+#include "utils.h"
 
 class my_error: public std::exception
 {
@@ -714,19 +714,64 @@ std::vector<Point> getPredicatedPointsByType(const std::map<std::string, Data> &
     return points;
 };
 
-std::vector<std::string>splitLineToStrs(const std::string &line);
 double strToDouble(std::string str);
+
+std::vector<Data> getData(const std::string &fileName, const std::map<int, std::string> &columnElement) {
+    std::ifstream ifs(fileName);
+    if (!ifs.is_open()) {
+        throw my_error("Can't open file \"" + fileName + "\"");
+    }
+    std::string line;
+
+    std::vector<Data> data;
+    try {
+        getline(ifs, line);
+        while (getline(ifs, line)) {
+            auto strs{splitLineToStrs(line)};
+            Data d;
+            FitResult fR;
+            for (const auto &[key, value] : columnElement) {
+                fR.elementResults.push_back({value,
+                                        strToDouble(strs.at(static_cast<unsigned int>(key))),
+                                        strToDouble(strs.at(static_cast<unsigned int>(key))) * 0.01
+//                                            strToDouble(strs.at(static_cast<unsigned int>(key + 1)))
+                                       });
+            }
+            d.sample = strs.at(0);
+            if (!strs.at(9).empty()) {
+                d.category = static_cast<uint>(std::stoul(strs.at(9)));
+            } else {
+                d.category = 111;
+            }
+            auto str_a{strs.at(10)};
+            d.chemResult.a = !str_a.empty() ? std::optional<double>(strToDouble(str_a)) : std::nullopt;
+            auto str_w{strs.at(11)};
+            d.chemResult.w = !str_w.empty() ? std::optional<double>(strToDouble(str_w)) : std::nullopt;
+            if (!strs.at(13).empty()) {
+                d.subCategory = static_cast<uint>(std::stoul(strs.at(13)));
+            } else {
+                d.subCategory = 111;
+            }
+            d.fitResults.push_back(fR);
+            if (strs.at(15).empty() && d.subCategory != 111) {
+                data.push_back(d);
+            }
+        }
+
+    }  catch (...) {
+        std::cout << "Error reading data from " << fileName << std::endl;
+    }
+    ifs.close();
+    return data;
+}
+
+void calculateSubCategoryParameters() {
+
+}
 
 int main()
 {
     TVirtualFitter::SetDefaultFitter("Minuit");
-
-    std::map<std::string, ChemResult> chem{};
-//    chem.insert(data_chem_cat_1.begin(), data_chem_cat_1.end());
-//    chem.insert(data_chem_cat_3.begin(), data_chem_cat_3.end());
-    chem.insert(data_chem_cat_4.begin(), data_chem_cat_4.end());
-//    chem.insert(data_chem_cat_5.begin(), data_chem_cat_5.end());
-//    chem.insert(data_chem_cat_6.begin(), data_chem_cat_6.end());
 
     const std::map<int, std::string> columnElement
     {
@@ -736,15 +781,6 @@ int main()
          {4, "O"},
          {5, "Si"},
     };
-
-//    const std::map<int, std::string> columnElement
-//    {
-//         {1, "Al"},
-//         {3, "C"},
-//         {5, "O"},
-//         {7, "Si"},
-//    };
-
 
     const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
     std::cout << fileName << std::endl;
@@ -763,33 +799,6 @@ int main()
 
         return result;
     };
-
-    // exclude
-    std::vector<std::string> excludeSamples{
-        // cat 4
-        // cat 40_43
-        R"(sample179\.)",
-        R"(sample18(0|2|3)\.)",
-        R"(sample418\.)",
-        R"(sample530\.)",
-        R"(sample537_(1|2|4|5)\.)",
-        R"(sample582_(1|2|3|5)\.)",
-        // cat 41
-        R"(sample276\.)",
-        R"(sample28[1-4]\.)",
-        R"(sample447_[1-5]\.)",
-        // cat 42
-        R"(sample350\.)",
-        R"(sample35[2-4]\.)",
-        R"(sample408\.)",
-        R"(sample465\.)",
-        // cat 44
-        R"(sample455\.)",
-        // cat 45
-        R"(sample537_[1-5]\.)",
-
-    };
-
 
     struct SubCategoryData {
         std::string title;
@@ -817,103 +826,16 @@ int main()
         { "53", {53}, {} },
         { "54", {54}, {} },
 //        { "410", {410}, {} },
-//        {
-//            "4",
-//            {41, 42, 44, 45, 40, 43},
-//            {}
-//        },
-//        {
-//            "41",
-//            {41},
-//            {}
-//        },
-//        {
-//            "42",
-//            {42},
-//            {}
-//        },
-//        {
-//            "44_45",
-//            {44, 45},
-//            {}
-//        },
-//        {
-//            "40_43",
-//            {40, 43},
-//            {}
-//        }
     };
 
-
-
-    auto isExclude = [](const std::string &sample, std::vector<std::string> &excludeSamples){
-        bool exclude{false};
-        for (auto &eS : excludeSamples) {
-            std::regex pattern(eS);
-            if (std::regex_search(sample, pattern)) {
-                exclude = true;
-            }
-        }
-        return exclude;
+    struct SubCategoryParameters {
+        std::vector<uint> flags;
+        std::vector<double> parameters;
     };
 
+    std::vector<SubCategoryParameters> subCategoriesParameters;
 
-    auto getData_ = [&](const std::string &fileName, const std::map<int, std::string> &columnElement) {
-        std::ifstream ifs(fileName);
-        if (!ifs.is_open()) {
-            throw my_error("Can't open file \"" + fileName + "\"");
-        }
-        std::string line;
-
-        std::vector<Data> data;
-        try {
-            getline(ifs, line);
-            while (getline(ifs, line)) {
-                auto strs{splitLineToStrs_(line)};
-//                if (isExclude(strs.at(0), excludeSamples)) {
-//                    continue;
-//                }
-                Data d;
-                FitResult fR;
-                for (const auto &[key, value] : columnElement) {
-                    fR.elementResults.push_back({value,
-                                            strToDouble(strs.at(static_cast<unsigned int>(key))),
-                                            strToDouble(strs.at(static_cast<unsigned int>(key))) * 0.01
-//                                            strToDouble(strs.at(static_cast<unsigned int>(key + 1)))
-                                           });
-                }
-                d.sample = strs.at(0);
-                if (!strs.at(9).empty()) {
-                    d.category = static_cast<uint>(std::stoul(strs.at(9)));
-                } else {
-                    d.category = 111;
-                }
-                auto str_a{strs.at(10)};
-                d.chemResult.a = !str_a.empty() ? std::optional<double>(strToDouble(str_a)) : std::nullopt;
-                auto str_w{strs.at(11)};
-                d.chemResult.w = !str_w.empty() ? std::optional<double>(strToDouble(str_w)) : std::nullopt;
-                if (!strs.at(13).empty()) {
-                    d.subCategory = static_cast<uint>(std::stoul(strs.at(13)));
-                } else {
-                    d.subCategory = 111;
-                }
-                d.fitResults.push_back(fR);
-                if (strs.at(15).empty() && d.subCategory != 111) {
-                    data.push_back(d);
-                }
-            }
-
-        }  catch (...) {
-            std::cout << "Error reading data from " << fileName << std::endl;
-        }
-        ifs.close();
-        return data;
-    };
-
-
-
-    auto data_{getData_(fileName, columnElement)};
-
+    auto data_{getData(fileName, columnElement)};
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
         for (size_t j{0}; j < data_.size(); ++j) {
@@ -1015,6 +937,15 @@ int main()
             std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
             std::cout << "points_p_a ====== " <<  points_p_a.size() << std::endl;
             points_.insert(points_.end(), points_p_a.begin(), points_p_a.end());
+            std::vector<double> parameters_vector(f->GetParameters(), f->GetParameters() + 7);
+            subCategoriesParameters.emplace_back<SubCategoryParameters>({ subCategoriesData.at(ic).flags, parameters_vector });
+    }
+
+    for (const auto &item : subCategoriesParameters) {
+        for (const auto &p : item.parameters) {
+            std::cout << p << " ";
+        }
+        std::cout << std::endl;
     }
 
     std::cout << points_.size() << std::endl;
@@ -1023,7 +954,7 @@ int main()
 //        std::vector<Point> points_p_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
 
 
-        process(points_, ChemResult::Type::A);
+        process(points_, ChemResult::Type::A);// !!!
 //        process(points_p_w, ChemResult::Type::W);
 
     //!!!
@@ -1069,16 +1000,16 @@ double strToDouble(std::string str)
     return d;
 }
 
-std::vector<std::string>splitLineToStrs(const std::string &line)
-{
-    std::stringstream ss(line);
-    std::string str;
-    std::vector<std::string> strs;
-    while (ss >> str) {
-        strs.push_back(str);
-    }
-    return strs;
-}
+//std::vector<std::string>splitLineToStrs(const std::string &line)
+//{
+//    std::stringstream ss(line);
+//    std::string str;
+//    std::vector<std::string> strs;
+//    while (ss >> str) {
+//        strs.push_back(str);
+//    }
+//    return strs;
+//}
 
 std::map<std::string, Data> getData(const std::string &fileName,
                           const std::map<int, std::string> &columnElement,

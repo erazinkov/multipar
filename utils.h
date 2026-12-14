@@ -77,5 +77,20 @@ static std::string doubleToString(double value, int precision = 2) {
     return oss.str();
 };
 
+std::vector<std::string> splitLineToStrs(const std::string& line) {
+    std::vector<std::string> result;
+    std::stringstream ss(line);
+    std::string field;
+    while (std::getline(ss, field, ';')) {
+        result.push_back(field);
+    }
+
+    if (!line.empty() && line.back() == ';') {
+        result.push_back("");
+    }
+
+    return result;
+};
+
 
 #endif // UTILS_H
