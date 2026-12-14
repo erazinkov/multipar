@@ -463,8 +463,8 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
         { "43", {43}, kBlack, {}, 0 },
         { "44", {44}, kBlack, {}, 0 },
 //        { "45", {45}, kBlack, {}, 0 },
-        { "46", {46}, kBlack, {}, 0 },
-        { "47", {47}, kBlack, {}, 0 },
+        { "46", {46}, kBlue, {}, 0 },
+        { "47", {47}, kGreen, {}, 0 },
 //        { "48", {48}, kBlack, {}, 0 },
         { "49", {49}, kBlack, {}, 0 },
         { "51", {51}, kBlack, {}, 0 },
@@ -514,6 +514,9 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
 
     std::vector<Statistics> statistics;
     for (const auto &subCategoriesItem : subCategories) {
+        if (subCategoriesItem.points.size() < 3) {
+            continue;
+        }
         Statistics s;
         s.title = subCategoriesItem.title;
         s.color = subCategoriesItem.color;
@@ -579,11 +582,14 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
     c_p.get()->Close();
 
     {
-        const std::string psName_p{"output_measurement.ps"};
+        const std::string psName_p{"output_measurement.pdf"};
         std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
         gPad->SetGrid();
         c_p.get()->Print((psName_p + '[').c_str());
         for (const auto &subCategoriesItem : subCategories) {
+            if (subCategoriesItem.points.size() < 3) {
+                continue;
+            }
             std::cout << subCategoriesItem.title << " " << subCategoriesItem.points.size() << std::endl;
             auto itMin = std::max_element(subCategoriesItem.points.begin(), subCategoriesItem.points.end(),
                                       [](const Point& a, const Point& b) {
@@ -884,6 +890,93 @@ void calculateSubCategoryParameters(const std::string &fileName,
         process(points_, ChemResult::Type::A);// !!!
 }
 
+void calculateSubCategory(const std::string &fileName,
+                          const std::map<int, std::string> &columnElement,
+                          std::vector<SubCategoryData> &subCategoriesData,
+                          const std::vector<SubCategoryParameters> &subCategoriesParameters) {
+    auto data_{getData(fileName, columnElement)};
+
+    for (size_t i{0}; i < subCategoriesData.size(); i++) {
+        for (size_t j{0}; j < data_.size(); ++j) {
+            if (std::find(subCategoriesData.at(i).flags.begin(), subCategoriesData.at(i).flags.end(), data_.at(j).subCategory) != subCategoriesData.at(i).flags.end()) {
+                subCategoriesData.at(i).data.emplace_back(data_.at(j));
+            }
+        }
+    }
+    std::vector<Point> points_;
+
+    for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
+        if (subCategoriesData.at(ic).data.empty()) {
+            continue;
+        }
+        std::vector<double> parameters =
+        {
+            1.10805e+00,
+                4.42134e-01,
+                -7.24584e+00,
+                9.29053e+01,
+                7.87820e-01,
+                9.70413e-01,
+                8.19574e-01,
+        };
+        // for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
+        //     bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
+        //         return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
+        //     });
+        //     if (r) {
+        //         parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
+        //     }
+        // }
+        if (parameters.empty()) {
+            continue;
+        }
+
+        std::map<std::string, Data> data;
+        uint idx{0};
+        for (const auto& d : subCategoriesData.at(ic).data) {
+            data[d.sample] = d;
+            data[d.sample].idx = idx;
+            idx++;
+        }
+        std::map<std::string, Data> data_grad;
+        for (const auto& [key, value] : data) {
+            data_grad[key] = value;
+        }
+
+        std::vector<Point> points_a{getPointsByType(data_grad, ChemResult::Type::A)};
+        std::vector<Point> points_w{getPointsByType(data_grad, ChemResult::Type::W)};
+        for (auto &p : points_w) {
+            p.x  = p.x + points_a.size();
+        }
+
+        std::vector<Point> points;
+        points.insert(points.end(), points_a.cbegin(), points_a.cend());
+        points.insert(points.end(), points_w.cbegin(), points_w.cend());
+
+        for (const auto &p : points) {
+            std::cout << p.sample << " " << p.x << " " << p.y;
+            p.fitResult.print();
+            std::cout << std::endl;
+        }
+
+        FitFunction1 fObj(points, points_a.size());
+        std::unique_ptr<TF1> f{new TF1("f", fObj, points.front().x, points.back().x, 7)};
+
+        auto setInitialParameters = [&parameters](TF1 *f){
+            for (auto it{parameters.begin()}; it != parameters.end(); it++) {
+                f->SetParameter(std::distance(parameters.begin(), it), *it);
+            }
+        };
+        setInitialParameters(f.get());
+
+        std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
+        std::cout << "points_p_a ====== " <<  points_p_a.size() << std::endl;
+        points_.insert(points_.end(), points_p_a.begin(), points_p_a.end());
+    }
+
+    process(points_, ChemResult::Type::A);// !!!
+}
+
 int main()
 {
     TVirtualFitter::SetDefaultFitter("Minuit");
@@ -931,6 +1024,35 @@ int main()
         }
         std::cout << std::endl;
     }
+
+    const std::string fileName_check{"stroy_all/OF_data.newest_new_marking_check.csv"};
+    std::cout << fileName_check << std::endl;
+
+    std::vector<SubCategoryData> subCategoriesDataCheck
+        {
+         { "1", {1}, {} },
+         { "3", {3}, {} },
+         { "4", {4, 45, 48, 410}, {} },
+         { "6", {6}, {} },
+         { "41", {41}, {} },
+         { "42", {42}, {} },
+         { "43", {43}, {} },
+         { "44", {44}, {} },
+         //        { "45", {45}, {} },
+         { "46", {46}, {} },
+         { "47", {47}, {} },
+         //        { "48", {48}, {} },
+         { "49", {49}, {} },
+         { "51", {51}, {} },
+         { "52", {52}, {} },
+         { "53", {53}, {} },
+         { "54", {54}, {} },
+         //        { "410", {410}, {} },
+         };
+
+    calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters);
+
+
 
 //    std::cout << points_.size() << std::endl;
 
