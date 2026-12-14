@@ -13,4 +13,5 @@ SOURCES += \
 HEADERS += \
     calculationsaw.h \
     data.h \
-    structs.h
+    structs.h \
+    utils.h

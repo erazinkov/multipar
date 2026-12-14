@@ -31,6 +31,8 @@
 
 #include "calculationsaw.h"
 
+//#include "utils.h"
+
 class my_error: public std::exception
 {
 public:
@@ -450,44 +452,26 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
         std::vector<Point> points;
         double offset;
     };
-
     std::vector<SubCategory> subCategories
     {
-        {
-            "all",
-            {41, 42, 44, 45, 40, 43},
-            kBlack,
-            {},
-            0.03649
-        },
-        {
-            "K12",
-            {41},
-            kBlue,
-            {},
-            0.03248
-        },
-        {
-            "T,TC",
-            {42},
-            kOrange,
-            {},
-            0.04089
-        },
-        {
-            "K+KC+OC",
-            {44, 45},
-            kGreen,
-            {},
-            0.03489
-        },
-        {
-            "other",
-            {40, 43},
-            kRed,
-            {},
-            0.03466
-        }
+        { "1", {1}, kBlack, {}, 0 },
+        { "3", {3}, kBlack, {}, 0 },
+        { "4, 45, 48, 410", {4, 45, 48, 410}, kBlack, {}, 0 },
+        { "6", {6}, kBlack, {}, 0 },
+        { "41", {41}, kBlack, {}, 0 },
+        { "42", {42}, kBlack, {}, 0 },
+        { "43", {43}, kBlack, {}, 0 },
+        { "44", {44}, kBlack, {}, 0 },
+//        { "45", {45}, kBlack, {}, 0 },
+        { "46", {46}, kBlack, {}, 0 },
+        { "47", {47}, kBlack, {}, 0 },
+//        { "48", {48}, kBlack, {}, 0 },
+        { "49", {49}, kBlack, {}, 0 },
+        { "51", {51}, kBlack, {}, 0 },
+        { "52", {52}, kBlack, {}, 0 },
+        { "53", {53}, kBlack, {}, 0 },
+        { "54", {54}, kBlack, {}, 0 },
+//        { "410", {410}, kBlack, {}, 0 },
     };
 
     for (size_t i{0}; i < subCategories.size(); i++) {
@@ -593,6 +577,79 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
     c_p.get()->Print(psName_p.c_str());
     c_p.get()->Print((psName_p + ']').c_str());
     c_p.get()->Close();
+
+    {
+        const std::string psName_p{"output_measurement.ps"};
+        std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
+        gPad->SetGrid();
+        c_p.get()->Print((psName_p + '[').c_str());
+        for (const auto &subCategoriesItem : subCategories) {
+            std::cout << subCategoriesItem.title << " " << subCategoriesItem.points.size() << std::endl;
+            auto itMin = std::max_element(subCategoriesItem.points.begin(), subCategoriesItem.points.end(),
+                                      [](const Point& a, const Point& b) {
+                                    return a.y > b.y;
+                                      });
+            auto itMax = std::max_element(subCategoriesItem.points.begin(), subCategoriesItem.points.end(),
+                                   [](const Point& a, const Point& b) {
+                                    return a.y < b.y;
+                                   });
+            auto min{(*itMin).y * 0.5};
+            auto max{(*itMax).y * 1.5};
+            auto xMin = 0;
+            auto xMax = subCategoriesItem.points.size() + 1;
+
+            std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 100, xMin, xMax, 100, min, max)};
+            h2d_p.get()->SetStats(0);
+
+            std::ostringstream ss;
+            ss.str("");ss.clear();
+            ss << subCategoriesItem.title << ";Meas (number);A_{pre}/#color[2]{A_{chem}} (%)";
+            h2d_p.get()->SetTitle(ss.str().c_str());
+            h2d_p.get()->Draw();
+
+//            std::unique_ptr<TLine> dLine{new TLine(min, min, max, max)};
+//            dLine.get()->Draw("SAME");
+//            gr_p.get()->Draw("P");
+
+            TGraph gr;
+            TGraph gr_;
+            double xx{0.0};
+            for (const auto &pointsItem : subCategoriesItem.points) {
+                ++xx;
+                gr.SetPoint(xx - 1, xx, pointsItem.y);
+                gr_.SetPoint(xx - 1, xx, pointsItem.x);
+                gr.SetLineColor(kRed);
+                gr_.SetLineColor(subCategoriesItem.color);
+                gr.SetMarkerColor(kRed);
+                gr_.SetMarkerColor(subCategoriesItem.color);
+                gr.SetMarkerStyle(21);
+                gr_.SetMarkerStyle(21);
+                gr.SetMarkerSize(1.5);
+                gr_.SetMarkerSize(1.5);
+//                TLatex l(pointsItem.x, pointsItem.y + 1.25 * pointsItem.xErr, sampleToLabel(pointsItem.sample).c_str());
+//                l.SetTextAngle(90);
+//                l.SetTextAlign(12);
+//                l.SetTextSize(0.02);
+//            //        l.DrawClone("SAME");
+//                TMarker m{xx, pointsItem.y, 21};
+//                m.SetMarkerSize(1.5);
+//                m.SetMarkerColor(subCategoriesItem.color);
+//                m.DrawClone("SAME");
+//                TMarker m_{xx, pointsItem.x, 21};
+//                m_.SetMarkerSize(1.5);
+//                m_.SetMarkerColor(kRed);
+//                m_.DrawClone("SAME");
+            }
+            gr.Draw("PL SAME");
+            gr_.Draw("PL SAME");
+            h2d_p->GetXaxis()->SetRangeUser(xMin, xMax);
+            h2d_p->GetYaxis()->SetRangeUser(min, max);
+            c_p.get()->Print(psName_p.c_str());
+        }
+
+        c_p.get()->Print((psName_p + ']').c_str());
+        c_p.get()->Close();
+    }
 }
 
 double getPredicatedValueByType(const FitResult &fr, const ChemResult::Type &type, TF1 *f) {
@@ -689,34 +746,18 @@ int main()
 //    };
 
 
-//    const auto fileName{"OF_data.cat53.csv"};
-//    const auto fileName{"OF_data.cat41.csv"};
-//     const auto fileName{"OF_data.cat44.csv"};
-//    const auto fileName{"stroy/OF_data.cat1.csv"};
-//     const auto fileName{"stroy/OF_data.cat3.csv"};
-//    const auto fileName{"stroy/OF_data.cat40_43.csv"};
-//    const auto fileName{"stroy/OF_data.cat41.csv"};
-//    const auto fileName{"stroy/OF_data.cat42.csv"};
-//    const auto fileName{"stroy/OF_data.cat44.csv"};
-//    const auto fileName{"stroy/OF_data.cat45.csv"};
-//    const auto fileName{"stroy/OF_data.cat44_45.csv"};
-//    const auto fileName{"stroy/OF_data.cat51.csv"};
-//    const auto fileName{"stroy/OF_data.cat52.csv"};
-//    const auto fileName{"stroy/OF_data.cat53.csv"};
-//    const auto fileName{"stroy/OF_data.cat54.csv"};
-//    const auto fileName{"stroy/OF_data.cat6.csv"};
-    const auto fileName{"stroy/OF_data.cat4.csv"};
+    const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
     std::cout << fileName << std::endl;
 
     auto splitLineToStrs_ = [](const std::string& line) {
         std::vector<std::string> result;
         std::stringstream ss(line);
         std::string field;
-        while (std::getline(ss, field, '\t')) {
+        while (std::getline(ss, field, ';')) {
             result.push_back(field);
         }
 
-        if (!line.empty() && line.back() == '\t') {
+        if (!line.empty() && line.back() == ';') {
             result.push_back("");
         }
 
@@ -758,31 +799,49 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesData
     {
+        { "1", {1}, {} },
+        { "3", {3}, {} },
+        { "4", {4, 45, 48, 410}, {} },
+        { "6", {6}, {} },
+        { "41", {41}, {} },
+        { "42", {42}, {} },
+        { "43", {43}, {} },
+        { "44", {44}, {} },
+//        { "45", {45}, {} },
+        { "46", {46}, {} },
+        { "47", {47}, {} },
+//        { "48", {48}, {} },
+        { "49", {49}, {} },
+        { "51", {51}, {} },
+        { "52", {52}, {} },
+        { "53", {53}, {} },
+        { "54", {54}, {} },
+//        { "410", {410}, {} },
 //        {
 //            "4",
 //            {41, 42, 44, 45, 40, 43},
 //            {}
 //        },
-        {
-            "41",
-            {41},
-            {}
-        },
-        {
-            "42",
-            {42},
-            {}
-        },
-        {
-            "44_45",
-            {44, 45},
-            {}
-        },
-        {
-            "40_43",
-            {40, 43},
-            {}
-        }
+//        {
+//            "41",
+//            {41},
+//            {}
+//        },
+//        {
+//            "42",
+//            {42},
+//            {}
+//        },
+//        {
+//            "44_45",
+//            {44, 45},
+//            {}
+//        },
+//        {
+//            "40_43",
+//            {40, 43},
+//            {}
+//        }
     };
 
 
@@ -811,13 +870,12 @@ int main()
             getline(ifs, line);
             while (getline(ifs, line)) {
                 auto strs{splitLineToStrs_(line)};
-                if (isExclude(strs.at(0), excludeSamples)) {
-                    continue;
-                }
+//                if (isExclude(strs.at(0), excludeSamples)) {
+//                    continue;
+//                }
                 Data d;
                 FitResult fR;
-                for (const auto &[key, value] : columnElement)
-                {
+                for (const auto &[key, value] : columnElement) {
                     fR.elementResults.push_back({value,
                                             strToDouble(strs.at(static_cast<unsigned int>(key))),
                                             strToDouble(strs.at(static_cast<unsigned int>(key))) * 0.01
@@ -825,25 +883,37 @@ int main()
                                            });
                 }
                 d.sample = strs.at(0);
-                d.category = static_cast<uint>(std::stoul(strs.at(9)));
+                if (!strs.at(9).empty()) {
+                    d.category = static_cast<uint>(std::stoul(strs.at(9)));
+                } else {
+                    d.category = 111;
+                }
                 auto str_a{strs.at(10)};
                 d.chemResult.a = !str_a.empty() ? std::optional<double>(strToDouble(str_a)) : std::nullopt;
                 auto str_w{strs.at(11)};
                 d.chemResult.w = !str_w.empty() ? std::optional<double>(strToDouble(str_w)) : std::nullopt;
-                d.subCategory = static_cast<uint>(std::stoul(strs.at(12)));
+                if (!strs.at(13).empty()) {
+                    d.subCategory = static_cast<uint>(std::stoul(strs.at(13)));
+                } else {
+                    d.subCategory = 111;
+                }
                 d.fitResults.push_back(fR);
-                data.push_back(d);
+                if (strs.at(15).empty() && d.subCategory != 111) {
+                    data.push_back(d);
+                }
             }
 
         }  catch (...) {
-            std::cout << "Error reading data from " << fileName;
+            std::cout << "Error reading data from " << fileName << std::endl;
         }
         ifs.close();
         return data;
     };
 
 
+
     auto data_{getData_(fileName, columnElement)};
+
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
         for (size_t j{0}; j < data_.size(); ++j) {
@@ -856,6 +926,7 @@ int main()
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
         std::cout << subCategoriesData.at(i).data.size() << std::endl;
     }
+
 
     std::vector<Point> points_;
 
