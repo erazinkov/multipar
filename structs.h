@@ -78,4 +78,15 @@ struct Point  {
     double yErr;
 };
 
+struct SubCategoryData {
+    std::string title;
+    std::vector<uint> flags;
+    std::vector<Data> data;
+};
+
+struct SubCategoryParameters {
+    std::vector<uint> flags;
+    std::vector<double> parameters;
+};
+
 #endif // STRUCTS_H

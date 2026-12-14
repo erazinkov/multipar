@@ -719,14 +719,14 @@ double strToDouble(std::string str);
 std::vector<Data> getData(const std::string &fileName, const std::map<int, std::string> &columnElement) {
     std::ifstream ifs(fileName);
     if (!ifs.is_open()) {
-        throw my_error("Can't open file \"" + fileName + "\"");
+        throw std::runtime_error("Can't open file \"" + fileName + "\"");
     }
     std::string line;
 
     std::vector<Data> data;
-    try {
-        getline(ifs, line);
-        while (getline(ifs, line)) {
+    getline(ifs, line);
+    while (getline(ifs, line)) {
+        try {
             auto strs{splitLineToStrs(line)};
             Data d;
             FitResult fR;
@@ -734,7 +734,6 @@ std::vector<Data> getData(const std::string &fileName, const std::map<int, std::
                 fR.elementResults.push_back({value,
                                         strToDouble(strs.at(static_cast<unsigned int>(key))),
                                         strToDouble(strs.at(static_cast<unsigned int>(key))) * 0.01
-//                                            strToDouble(strs.at(static_cast<unsigned int>(key + 1)))
                                        });
             }
             d.sample = strs.at(0);
@@ -756,85 +755,19 @@ std::vector<Data> getData(const std::string &fileName, const std::map<int, std::
             if (strs.at(15).empty() && d.subCategory != 111) {
                 data.push_back(d);
             }
+        } catch (const std::exception &e) {
+            std::cout << "Error reading data from " << fileName << ": " << e.what() << std::endl;
         }
-
-    }  catch (...) {
-        std::cout << "Error reading data from " << fileName << std::endl;
     }
     ifs.close();
     return data;
-}
-
-void calculateSubCategoryParameters() {
 
 }
 
-int main()
-{
-    TVirtualFitter::SetDefaultFitter("Minuit");
-
-    const std::map<int, std::string> columnElement
-    {
-         {1, "Al"},
-         {2, "C"},
-         {3, "N"},
-         {4, "O"},
-         {5, "Si"},
-    };
-
-    const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
-    std::cout << fileName << std::endl;
-
-    auto splitLineToStrs_ = [](const std::string& line) {
-        std::vector<std::string> result;
-        std::stringstream ss(line);
-        std::string field;
-        while (std::getline(ss, field, ';')) {
-            result.push_back(field);
-        }
-
-        if (!line.empty() && line.back() == ';') {
-            result.push_back("");
-        }
-
-        return result;
-    };
-
-    struct SubCategoryData {
-        std::string title;
-        std::vector<uint> flags;
-        std::vector<Data> data;
-    };
-
-    std::vector<SubCategoryData> subCategoriesData
-    {
-        { "1", {1}, {} },
-        { "3", {3}, {} },
-        { "4", {4, 45, 48, 410}, {} },
-        { "6", {6}, {} },
-        { "41", {41}, {} },
-        { "42", {42}, {} },
-        { "43", {43}, {} },
-        { "44", {44}, {} },
-//        { "45", {45}, {} },
-        { "46", {46}, {} },
-        { "47", {47}, {} },
-//        { "48", {48}, {} },
-        { "49", {49}, {} },
-        { "51", {51}, {} },
-        { "52", {52}, {} },
-        { "53", {53}, {} },
-        { "54", {54}, {} },
-//        { "410", {410}, {} },
-    };
-
-    struct SubCategoryParameters {
-        std::vector<uint> flags;
-        std::vector<double> parameters;
-    };
-
-    std::vector<SubCategoryParameters> subCategoriesParameters;
-
+void calculateSubCategoryParameters(const std::string &fileName,
+                                    const std::map<int, std::string> &columnElement,
+                                    std::vector<SubCategoryData> &subCategoriesData,
+                                    std::vector<SubCategoryParameters> &subCategoriesParameters) {
     auto data_{getData(fileName, columnElement)};
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
@@ -844,12 +777,6 @@ int main()
             }
         }
     }
-
-    for (size_t i{0}; i < subCategoriesData.size(); i++) {
-        std::cout << subCategoriesData.at(i).data.size() << std::endl;
-    }
-
-
     std::vector<Point> points_;
 
     for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
@@ -955,6 +882,63 @@ int main()
 
 
         process(points_, ChemResult::Type::A);// !!!
+}
+
+int main()
+{
+    TVirtualFitter::SetDefaultFitter("Minuit");
+
+    const std::string fileName{"stroy_all/OF_data.all_new_marking.csv"};
+    std::cout << fileName << std::endl;
+
+    const std::map<int, std::string> columnElement {
+         {1, "Al"},
+         {2, "C"},
+         {3, "N"},
+         {4, "O"},
+         {5, "Si"},
+    };
+
+    std::vector<SubCategoryData> subCategoriesData
+    {
+        { "1", {1}, {} },
+        { "3", {3}, {} },
+        { "4", {4, 45, 48, 410}, {} },
+        { "6", {6}, {} },
+        { "41", {41}, {} },
+        { "42", {42}, {} },
+        { "43", {43}, {} },
+        { "44", {44}, {} },
+//        { "45", {45}, {} },
+        { "46", {46}, {} },
+        { "47", {47}, {} },
+//        { "48", {48}, {} },
+        { "49", {49}, {} },
+        { "51", {51}, {} },
+        { "52", {52}, {} },
+        { "53", {53}, {} },
+        { "54", {54}, {} },
+//        { "410", {410}, {} },
+    };
+
+    std::vector<SubCategoryParameters> subCategoriesParameters;
+
+    calculateSubCategoryParameters(fileName, columnElement, subCategoriesData, subCategoriesParameters);
+
+    for (const auto &item : subCategoriesParameters) {
+        for (const auto &p : item.parameters) {
+            std::cout << p << " ";
+        }
+        std::cout << std::endl;
+    }
+
+//    std::cout << points_.size() << std::endl;
+
+//        std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
+//        std::vector<Point> points_p_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
+
+
+//        process(points_, ChemResult::Type::A);// !!!
 //        process(points_p_w, ChemResult::Type::W);
 
     //!!!
