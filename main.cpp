@@ -1101,17 +1101,17 @@ void calculateSubCategoryMatrix(const std::string &fileName,
         h2d_matrix.get()->GetYaxis()->SetBinLabel(i, (subCategoryDataStatistics.at(i - 1).title).c_str());
     }
 
-//    auto set_plot_style = [](){
-//        const Int_t NRGBs = 5;
-//        const Int_t NCont = 50;
-//        Double_t stops[NRGBs] = { 0.00, 0.34, 0.61, 0.84, 1.00 };
-//        Double_t red[NRGBs]   = { 0.00, 0.00, 0.87, 1.00, 0.51 };
-//        Double_t green[NRGBs] = { 0.00, 0.81, 1.00, 0.20, 0.00 };
-//        Double_t blue[NRGBs]  = { 0.51, 1.00, 0.12, 0.00, 0.00 };
-//        TColor::CreateGradientColorTable(NRGBs, stops, red, green, blue, NCont);
-//        gStyle->SetNumberContours(NCont);
-//    };
-//    set_plot_style();
+    auto set_plot_style = [](){
+        const Int_t NRGBs = 5;
+        const Int_t NCont = 50;
+        Double_t stops[NRGBs] = { 0.00, 0.34, 0.61, 0.84, 1.00 };
+        Double_t red[NRGBs]   = { 0.00, 0.00, 0.87, 1.00, 0.51 };
+        Double_t green[NRGBs] = { 0.00, 0.81, 1.00, 0.20, 0.00 };
+        Double_t blue[NRGBs]  = { 0.51, 1.00, 0.12, 0.00, 0.00 };
+        TColor::CreateGradientColorTable(NRGBs, stops, red, green, blue, NCont);
+        gStyle->SetNumberContours(NCont);
+    };
+    set_plot_style();
     const std::string psName{"output_std_matrix.pdf"};
     std::unique_ptr<TCanvas> c{new TCanvas("c", "c", 1024, 960)};
     gPad->SetGrid();
@@ -1122,7 +1122,7 @@ void calculateSubCategoryMatrix(const std::string &fileName,
     dLine.get()->Draw("SAME");
     std::ostringstream ss;
     ss.str("");ss.clear();
-    ss << "";
+    ss << "W;;";
 //    ss << ";Category (title);Category (title)";
     h2d_matrix.get()->SetTitle(ss.str().c_str());
     c.get()->Print(psName.c_str());
@@ -1150,10 +1150,10 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesData
     {
-        { "1", {1}, {} },
-        { "3", {3}, {} },
+//        { "1", {1}, {} },
+//        { "3", {3}, {} },
         { "4", {4, 45, 48, 410}, {} },
-        { "6", {6}, {} },
+//        { "6", {6}, {} },
         { "41", {41}, {} },
         { "42", {42}, {} },
         { "43", {43}, {} },
@@ -1163,10 +1163,10 @@ int main()
         { "47", {47}, {} },
 //        { "48", {48}, {} },
         { "49", {49}, {} },
-        { "51", {51}, {} },
-        { "52", {52}, {} },
-        { "53", {53}, {} },
-        { "54", {54}, {} },
+//        { "51", {51}, {} },
+//        { "52", {52}, {} },
+//        { "53", {53}, {} },
+//        { "54", {54}, {} },
 //        { "410", {410}, {} },
     };
 
@@ -1183,24 +1183,24 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesDataCheck
         {
-         { "1", {1}, {} },
-         { "3", {3}, {} },
-         { "4", {4, 45, 48, 410}, {} },
-         { "6", {6}, {} },
-         { "41", {41}, {} },
-         { "42", {42}, {} },
-         { "43", {43}, {} },
-         { "44", {44}, {} },
-         //        { "45", {45}, {} },
-         { "46", {46}, {} },
-         { "47", {47}, {} },
-         //        { "48", {48}, {} },
-         { "49", {49}, {} },
-         { "51", {51}, {} },
-         { "52", {52}, {} },
-         { "53", {53}, {} },
-         { "54", {54}, {} },
-         //        { "410", {410}, {} },
+//        { "1", {1}, {} },
+//        { "3", {3}, {} },
+        { "4", {4, 45, 48, 410}, {} },
+//        { "6", {6}, {} },
+        { "41", {41}, {} },
+        { "42", {42}, {} },
+        { "43", {43}, {} },
+        { "44", {44}, {} },
+//        { "45", {45}, {} },
+        { "46", {46}, {} },
+        { "47", {47}, {} },
+//        { "48", {48}, {} },
+        { "49", {49}, {} },
+//        { "51", {51}, {} },
+//        { "52", {52}, {} },
+//        { "53", {53}, {} },
+//        { "54", {54}, {} },
+//        { "410", {410}, {} },
          };
 
     calculateSubCategoryMatrix(fileName, columnElement, subCategoriesDataCheck, subCategoriesParameters);
