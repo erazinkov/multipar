@@ -304,6 +304,23 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
         // gr_p.get()->SetPointError(i, points_p.at(i).xErr, points_p.at(i).yErr);
     }
 
+    {
+        std::ofstream ofs{"results.csv"};
+        if (ofs.is_open()) {
+            for (const auto &points_p_Item : points_p) {
+                ofs << points_p_Item.sample
+                    << " "
+                    << points_p_Item.subCategory
+                    << " "
+                    << points_p_Item.x
+                    << " "
+                    << points_p_Item.y
+                    << std::endl;
+            }
+            ofs.close();
+        }
+    }
+
     gr_p.get()->SetMarkerSize(1.0);
     gr_p.get()->SetMarkerStyle(21);
 
