@@ -994,6 +994,145 @@ void calculateSubCategory(const std::string &fileName,
     process(points_, ChemResult::Type::A);// !!!
 }
 
+
+void calculateSubCategoryMatrix(const std::string &fileName,
+                                const std::map<int, std::string> &columnElement,
+                                std::vector<SubCategoryData> &subCategoriesData,
+                                const std::vector<SubCategoryParameters> &subCategoriesParameters) {
+    auto data_{getData(fileName, columnElement)};
+
+    for (size_t i{0}; i < subCategoriesData.size(); i++) {
+        for (size_t j{0}; j < data_.size(); ++j) {
+            if (std::find(subCategoriesData.at(i).flags.begin(), subCategoriesData.at(i).flags.end(), data_.at(j).subCategory) != subCategoriesData.at(i).flags.end()) {
+                subCategoriesData.at(i).data.emplace_back(data_.at(j));
+            }
+        }
+    }
+    std::vector<Point> points_;
+
+    struct SubCategoryDataStatistics {
+        std::string title;
+        std::vector<uint> flags;
+        std::vector<double> stdAbsCon;
+    };
+
+    std::vector<SubCategoryDataStatistics> subCategoryDataStatistics;
+
+//    doubleToString(calculateStdAbsCon(subCategoriesItem.points), 5)
+
+    for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
+        SubCategoryDataStatistics subCategoryDataStatisticsItem{
+            subCategoriesData.at(ic).title,
+            subCategoriesData.at(ic).flags,
+            {}
+        };
+        if (subCategoriesData.at(ic).data.empty()) {
+            subCategoryDataStatistics.push_back(subCategoryDataStatisticsItem);
+            continue;
+        }
+        for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
+            std::vector<double> parameters;
+            parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
+            if (parameters.empty()) {
+                subCategoryDataStatisticsItem.stdAbsCon.push_back(-1.0);
+                continue;
+            }
+            std::map<std::string, Data> data;
+            uint idx{0};
+            for (const auto& d : subCategoriesData.at(ic).data) {
+                data[d.sample] = d;
+                data[d.sample].idx = idx;
+                idx++;
+            }
+            std::map<std::string, Data> data_grad;
+            for (const auto& [key, value] : data) {
+                data_grad[key] = value;
+            }
+
+            std::vector<Point> points_a{getPointsByType(data_grad, ChemResult::Type::A)};
+            std::vector<Point> points_w{getPointsByType(data_grad, ChemResult::Type::W)};
+            for (auto &p : points_w) {
+                p.x  = p.x + points_a.size();
+            }
+
+            std::vector<Point> points;
+            points.insert(points.end(), points_a.cbegin(), points_a.cend());
+            points.insert(points.end(), points_w.cbegin(), points_w.cend());
+
+            for (const auto &p : points) {
+                std::cout << p.sample << " " << p.x << " " << p.y;
+                p.fitResult.print();
+                std::cout << std::endl;
+            }
+
+            FitFunction1 fObj(points, points_a.size());
+            std::unique_ptr<TF1> f{new TF1("f", fObj, points.front().x, points.back().x, 7)};
+
+            auto setInitialParameters = [&parameters](TF1 *f){
+                for (auto it{parameters.begin()}; it != parameters.end(); it++) {
+                    f->SetParameter(std::distance(parameters.begin(), it), *it);
+                }
+            };
+            setInitialParameters(f.get());
+            std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
+            std::cout << "points_p_a ====== " <<  points_p_a.size() << std::endl;
+            subCategoryDataStatisticsItem.stdAbsCon.push_back(calculateStdAbsCon(points_p_a));
+        }
+        subCategoryDataStatistics.push_back(subCategoryDataStatisticsItem);
+    }
+    for (const auto &subCategoryDataStatisticsItem : subCategoryDataStatistics) {
+        std::cout << subCategoryDataStatisticsItem.title << " ";
+        for (const auto &stdAbsConItem : subCategoryDataStatisticsItem.stdAbsCon) {
+            std::cout << stdAbsConItem << " ";
+        }
+        std::cout << std::endl;
+    }
+    std::unique_ptr<TH2D> h2d_matrix{new TH2D("h2d_matrix", "h2d_matrix", subCategoryDataStatistics.size(), 0, subCategoryDataStatistics.size(), subCategoryDataStatistics.size(), 0, subCategoryDataStatistics.size())};
+    h2d_matrix.get()->SetStats(0);
+
+    for (size_t row{0}; row < subCategoryDataStatistics.size(); row++) {
+        for (size_t col{0}; col < subCategoryDataStatistics.size(); col++) {
+            h2d_matrix.get()->Fill(row + 0.5, col + 0.5, subCategoryDataStatistics.at(row).stdAbsCon.at(col));
+        }
+    }
+
+    for (size_t i = 1; i <= subCategoryDataStatistics.size(); i++) {
+        h2d_matrix.get()->GetXaxis()->SetBinLabel(i, (subCategoryDataStatistics.at(i - 1).title).c_str());
+        h2d_matrix.get()->GetYaxis()->SetBinLabel(i, (subCategoryDataStatistics.at(i - 1).title).c_str());
+    }
+
+//    auto set_plot_style = [](){
+//        const Int_t NRGBs = 5;
+//        const Int_t NCont = 50;
+//        Double_t stops[NRGBs] = { 0.00, 0.34, 0.61, 0.84, 1.00 };
+//        Double_t red[NRGBs]   = { 0.00, 0.00, 0.87, 1.00, 0.51 };
+//        Double_t green[NRGBs] = { 0.00, 0.81, 1.00, 0.20, 0.00 };
+//        Double_t blue[NRGBs]  = { 0.51, 1.00, 0.12, 0.00, 0.00 };
+//        TColor::CreateGradientColorTable(NRGBs, stops, red, green, blue, NCont);
+//        gStyle->SetNumberContours(NCont);
+//    };
+//    set_plot_style();
+    const std::string psName{"output_std_matrix.pdf"};
+    std::unique_ptr<TCanvas> c{new TCanvas("c", "c", 1024, 960)};
+    gPad->SetGrid();
+    c.get()->Print((psName + '[').c_str());
+    gStyle->SetPaintTextFormat(".2f");
+    h2d_matrix.get()->Draw("TEXT");
+    std::unique_ptr<TLine> dLine{new TLine(0, 0, subCategoryDataStatistics.size(), subCategoryDataStatistics.size())};
+    dLine.get()->Draw("SAME");
+    std::ostringstream ss;
+    ss.str("");ss.clear();
+    ss << "";
+//    ss << ";Category (title);Category (title)";
+    h2d_matrix.get()->SetTitle(ss.str().c_str());
+    c.get()->Print(psName.c_str());
+    c.get()->Print((psName + ']').c_str());
+    c.get()->Close();
+
+//    h2d_p.get()->Draw();
+//    process(points_, ChemResult::Type::A);// !!!
+}
+
 int main()
 {
     TVirtualFitter::SetDefaultFitter("Minuit");
@@ -1042,9 +1181,6 @@ int main()
         std::cout << std::endl;
     }
 
-    const std::string fileName_check{"stroy_all/OF_data.newest_new_marking_check.csv"};
-    std::cout << fileName_check << std::endl;
-
     std::vector<SubCategoryData> subCategoriesDataCheck
         {
          { "1", {1}, {} },
@@ -1067,8 +1203,36 @@ int main()
          //        { "410", {410}, {} },
          };
 
-    calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters);
+    calculateSubCategoryMatrix(fileName, columnElement, subCategoriesDataCheck, subCategoriesParameters);
 
+// check - start
+//    const std::string fileName_check{"stroy_all/OF_data.newest_new_marking_check.csv"};
+//    std::cout << fileName_check << std::endl;
+
+//    std::vector<SubCategoryData> subCategoriesDataCheck
+//        {
+//         { "1", {1}, {} },
+//         { "3", {3}, {} },
+//         { "4", {4, 45, 48, 410}, {} },
+//         { "6", {6}, {} },
+//         { "41", {41}, {} },
+//         { "42", {42}, {} },
+//         { "43", {43}, {} },
+//         { "44", {44}, {} },
+//         //        { "45", {45}, {} },
+//         { "46", {46}, {} },
+//         { "47", {47}, {} },
+//         //        { "48", {48}, {} },
+//         { "49", {49}, {} },
+//         { "51", {51}, {} },
+//         { "52", {52}, {} },
+//         { "53", {53}, {} },
+//         { "54", {54}, {} },
+//         //        { "410", {410}, {} },
+//         };
+
+//    calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters);
+// check - stop
 
 
 //    std::cout << points_.size() << std::endl;
