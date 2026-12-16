@@ -746,7 +746,7 @@ int main()
 //    };
 
 
-    const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
+    const auto fileName{"stroy_all/OF_data.all_new_marking.newFit.csv"};
     std::cout << fileName << std::endl;
 
     auto splitLineToStrs_ = [](const std::string& line) {
