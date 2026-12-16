@@ -1074,7 +1074,7 @@ void calculateSubCategoryMatrix(const std::string &fileName,
                 }
             };
             setInitialParameters(f.get());
-            std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
+            std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
             std::cout << "points_p_a ====== " <<  points_p_a.size() << std::endl;
             subCategoryDataStatisticsItem.stdAbsCon.push_back(calculateStdAbsCon(points_p_a));
         }
@@ -1087,6 +1087,16 @@ void calculateSubCategoryMatrix(const std::string &fileName,
         }
         std::cout << std::endl;
     }
+    std::vector<SubCategoryDataStatistics> subCategoryDataStatisticsReversed{subCategoryDataStatistics.rbegin(), subCategoryDataStatistics.rend()};
+
+    for (const auto &subCategoryDataStatisticsItem : subCategoryDataStatisticsReversed) {
+        std::cout << subCategoryDataStatisticsItem.title << " ";
+        for (const auto &stdAbsConItem : subCategoryDataStatisticsItem.stdAbsCon) {
+            std::cout << stdAbsConItem << " ";
+        }
+        std::cout << std::endl;
+    }
+
     std::unique_ptr<TH2D> h2d_matrix{new TH2D("h2d_matrix", "h2d_matrix", subCategoryDataStatistics.size(), 0, subCategoryDataStatistics.size(), subCategoryDataStatistics.size(), 0, subCategoryDataStatistics.size())};
     h2d_matrix.get()->SetStats(0);
 
@@ -1150,10 +1160,10 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesData
     {
-//        { "1", {1}, {} },
-//        { "3", {3}, {} },
+        { "1", {1}, {} },
+        { "3", {3}, {} },
         { "4", {4, 45, 48, 410}, {} },
-//        { "6", {6}, {} },
+        { "6", {6}, {} },
         { "41", {41}, {} },
         { "42", {42}, {} },
         { "43", {43}, {} },
@@ -1163,10 +1173,10 @@ int main()
         { "47", {47}, {} },
 //        { "48", {48}, {} },
         { "49", {49}, {} },
-//        { "51", {51}, {} },
-//        { "52", {52}, {} },
-//        { "53", {53}, {} },
-//        { "54", {54}, {} },
+        { "51", {51}, {} },
+        { "52", {52}, {} },
+        { "53", {53}, {} },
+        { "54", {54}, {} },
 //        { "410", {410}, {} },
     };
 
@@ -1183,10 +1193,10 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesDataCheck
         {
-//        { "1", {1}, {} },
-//        { "3", {3}, {} },
+        { "1", {1}, {} },
+        { "3", {3}, {} },
         { "4", {4, 45, 48, 410}, {} },
-//        { "6", {6}, {} },
+        { "6", {6}, {} },
         { "41", {41}, {} },
         { "42", {42}, {} },
         { "43", {43}, {} },
@@ -1196,11 +1206,12 @@ int main()
         { "47", {47}, {} },
 //        { "48", {48}, {} },
         { "49", {49}, {} },
-//        { "51", {51}, {} },
-//        { "52", {52}, {} },
-//        { "53", {53}, {} },
-//        { "54", {54}, {} },
+        { "51", {51}, {} },
+        { "52", {52}, {} },
+        { "53", {53}, {} },
+        { "54", {54}, {} },
 //        { "410", {410}, {} },
+
          };
 
     calculateSubCategoryMatrix(fileName, columnElement, subCategoriesDataCheck, subCategoriesParameters);
