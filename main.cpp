@@ -1296,6 +1296,15 @@ void calculateSubCategoryMatrix_1(const std::string &fileName,
     }
     ofsMatrix.close();
 
+//    std::vector<Point> pointsCheck;
+//    for (size_t ip{0}; ip < pointsMatrix.size(); ip++) {
+//        Point p;
+//        p.chemResult = pointsMatrix.at(ip).chemResult;
+//        p.x = pointsMatrix.at(ip).r.front().a_pre;
+//        p.y = pointsMatrix.at(ip).chemResult.a.value();
+//        pointsCheck.push_back(p);
+//    }
+//    std::cout << calculateStdAbsCon(pointsCheck) << std::endl;
 
 
     return;
