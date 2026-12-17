@@ -85,6 +85,7 @@ struct SubCategoryData {
 };
 
 struct SubCategoryParameters {
+    std::string title;
     std::vector<uint> flags;
     std::vector<double> parameters;
 };
