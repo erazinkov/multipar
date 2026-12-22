@@ -455,33 +455,33 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
     std::vector<SubCategory> subCategories
     {
         { "1", {1}, kBlack, {}, 0 },
-        { "3", {3}, kBlack, {}, 0 },
-        { "4, 45, 48, 410", {4, 45, 48, 410}, kBlack, {}, 0 },
-        { "6", {6}, kBlack, {}, 0 },
-        { "41", {41}, kBlack, {}, 0 },
-        { "42", {42}, kBlack, {}, 0 },
-        { "43", {43}, kBlack, {}, 0 },
-        { "44", {44}, kBlack, {}, 0 },
-//        { "45", {45}, kBlack, {}, 0 },
-        { "46", {46}, kBlack, {}, 0 },
-        { "47", {47}, kBlack, {}, 0 },
-//        { "48", {48}, kBlack, {}, 0 },
-        { "49", {49}, kBlack, {}, 0 },
-        { "51", {51}, kBlack, {}, 0 },
-        { "52", {52}, kBlack, {}, 0 },
-        { "53", {53}, kBlack, {}, 0 },
-        { "54", {54}, kBlack, {}, 0 },
+//        { "3", {3}, kBlack, {}, 0 },
+//        { "4, 45, 48, 410", {4, 45, 48, 410}, kBlack, {}, 0 },
+//        { "6", {6}, kBlack, {}, 0 },
+//        { "41", {41}, kBlack, {}, 0 },
+//        { "42", {42}, kBlack, {}, 0 },
+//        { "43", {43}, kBlack, {}, 0 },
+//        { "44", {44}, kBlack, {}, 0 },
+////        { "45", {45}, kBlack, {}, 0 },
+//        { "46", {46}, kBlack, {}, 0 },
+//        { "47", {47}, kBlack, {}, 0 },
+////        { "48", {48}, kBlack, {}, 0 },
+//        { "49", {49}, kBlack, {}, 0 },
+//        { "51", {51}, kBlack, {}, 0 },
+//        { "52", {52}, kBlack, {}, 0 },
+//        { "53", {53}, kBlack, {}, 0 },
+//        { "54", {54}, kBlack, {}, 0 },
 //        { "410", {410}, kBlack, {}, 0 },
     };
 
     for (size_t i{0}; i < subCategories.size(); i++) {
         for (size_t j{0}; j < points_p.size(); ++j) {
-            if (std::find(subCategories.at(i).flags.begin(), subCategories.at(i).flags.end(), points_p.at(j).subCategory) != subCategories.at(i).flags.end()) {
+//            if (std::find(subCategories.at(i).flags.begin(), subCategories.at(i).flags.end(), points_p.at(j).subCategory) != subCategories.at(i).flags.end()) {
                 Point p_ = points_p.at(j);
 //                p_.x = p_.x + subCategories.at(i).offset;
                 subCategories.at(i).points.emplace_back(p_);
 //                subCategories.at(i).points.emplace_back(points_p.at(j));
-            }
+//            }
         }
     }
 
@@ -746,7 +746,8 @@ int main()
 //    };
 
 
-    const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
+//    const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
+    const auto fileName{"stroy_all/OF_data.cat4_subcat_new_marking.csv"};
     std::cout << fileName << std::endl;
 
     auto splitLineToStrs_ = [](const std::string& line) {
@@ -800,22 +801,22 @@ int main()
     std::vector<SubCategoryData> subCategoriesData
     {
         { "1", {1}, {} },
-        { "3", {3}, {} },
-        { "4", {4, 45, 48, 410}, {} },
-        { "6", {6}, {} },
-        { "41", {41}, {} },
-        { "42", {42}, {} },
-        { "43", {43}, {} },
-        { "44", {44}, {} },
-//        { "45", {45}, {} },
-        { "46", {46}, {} },
-        { "47", {47}, {} },
-//        { "48", {48}, {} },
-        { "49", {49}, {} },
-        { "51", {51}, {} },
-        { "52", {52}, {} },
-        { "53", {53}, {} },
-        { "54", {54}, {} },
+//        { "3", {3}, {} },
+//        { "4", {4, 45, 48, 410}, {} },
+//        { "6", {6}, {} },
+//        { "41", {41}, {} },
+//        { "42", {42}, {} },
+//        { "43", {43}, {} },
+//        { "44", {44}, {} },
+////        { "45", {45}, {} },
+//        { "46", {46}, {} },
+//        { "47", {47}, {} },
+////        { "48", {48}, {} },
+//        { "49", {49}, {} },
+//        { "51", {51}, {} },
+//        { "52", {52}, {} },
+//        { "53", {53}, {} },
+//        { "54", {54}, {} },
 //        { "410", {410}, {} },
 //        {
 //            "4",
@@ -917,9 +918,9 @@ int main()
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
         for (size_t j{0}; j < data_.size(); ++j) {
-            if (std::find(subCategoriesData.at(i).flags.begin(), subCategoriesData.at(i).flags.end(), data_.at(j).subCategory) != subCategoriesData.at(i).flags.end()) {
+//            if (std::find(subCategoriesData.at(i).flags.begin(), subCategoriesData.at(i).flags.end(), data_.at(j).subCategory) != subCategoriesData.at(i).flags.end()) {
                 subCategoriesData.at(i).data.emplace_back(data_.at(j));
-            }
+//            }
         }
     }
 
