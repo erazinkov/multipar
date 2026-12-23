@@ -747,7 +747,8 @@ int main()
 
 
 //    const auto fileName{"stroy_all/OF_data.all_new_marking.csv"};
-    const auto fileName{"stroy_all/OF_data.cat4_subcat_new_marking.csv"};
+//    const auto fileName{"stroy_all/OF_data.cat4_subcat_new_marking.csv"};
+    const auto fileName{"stroy_all/OF_data.subcat.ZI_new_markings_1.csv"};
     std::cout << fileName << std::endl;
 
     auto splitLineToStrs_ = [](const std::string& line) {
@@ -974,6 +975,7 @@ int main()
                   1.17662e+00,
                   0.00000e+00
             };
+
 
             auto setInitialParameters = [&parameters](TF1 *f){
                 for (auto it{parameters.begin()}; it != parameters.end(); it++) {
