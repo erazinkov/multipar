@@ -926,24 +926,25 @@ void calculateSubCategory(const std::string &fileName,
         if (subCategoriesData.at(ic).data.empty()) {
             continue;
         }
-        std::vector<double> parameters =
-        {
-            1.10805e+00,
-                4.42134e-01,
-                -7.24584e+00,
-                9.29053e+01,
-                7.87820e-01,
-                9.70413e-01,
-                8.19574e-01,
-        };
-        // for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
-        //     bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
-        //         return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
-        //     });
-        //     if (r) {
-        //         parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
-        //     }
-        // }
+//        std::vector<double> parameters =
+//        {
+//            1.10805e+00,
+//                4.42134e-01,
+//                -7.24584e+00,
+//                9.29053e+01,
+//                7.87820e-01,
+//                9.70413e-01,
+//                8.19574e-01,
+//        };
+        std::vector<double> parameters;
+         for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
+             bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
+                 return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
+             });
+             if (r) {
+                 parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
+             }
+         }
         if (parameters.empty()) {
             continue;
         }
@@ -1068,8 +1069,6 @@ int main()
          };
 
     calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters);
-
-
 
 //    std::cout << points_.size() << std::endl;
 
