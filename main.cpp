@@ -332,8 +332,8 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
                                [](const Point& a, const Point& b) {
                                 return a.y < b.y;
                                });
-    auto min{(*itMin).y * 0.75};
-    auto max{(*itMax).y * 1.25};
+    auto min{(*itMin).y * 0.5};
+    auto max{(*itMax).y * 1.5};
 
     std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 100, min, max, 100, min, max)};
     h2d_p.get()->SetStats(0);
@@ -471,24 +471,25 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
     };
     std::vector<SubCategory> subCategories
     {
-        { "1", {1}, kBlack, {}, 0 },
-        { "3", {3}, kBlack, {}, 0 },
-        { "4, 45, 48, 410", {4, 45, 48, 410}, kBlack, {}, 0 },
-        { "6", {6}, kBlack, {}, 0 },
-        { "41", {41}, kBlack, {}, 0 },
-        { "42", {42}, kBlack, {}, 0 },
-        { "43", {43}, kBlack, {}, 0 },
-        { "44", {44}, kBlack, {}, 0 },
-//        { "45", {45}, kBlack, {}, 0 },
-        { "46", {46}, kBlue, {}, 0 },
-        { "47", {47}, kGreen, {}, 0 },
-//        { "48", {48}, kBlack, {}, 0 },
-        { "49", {49}, kBlack, {}, 0 },
-        { "51", {51}, kBlack, {}, 0 },
-        { "52", {52}, kBlack, {}, 0 },
-        { "53", {53}, kBlack, {}, 0 },
-        { "54", {54}, kBlack, {}, 0 },
-//        { "410", {410}, kBlack, {}, 0 },
+//        { "1", {1}, kBlack, {}, 0 },
+//        { "3", {3}, kBlack, {}, 0 },
+        { "*", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, kBlack, {}, 0 },
+        { "4, 45, 48, 410", {4, 45, 48, 410}, kGray, {}, 0 },
+//        { "6", {6}, kBlack, {}, 0 },
+        { "41", {41}, kRed, {}, 0 },
+        { "42", {42}, kOrange, {}, 0 },
+        { "43", {43}, kYellow, {}, 0 },
+        { "44", {44}, kGreen, {}, 0 },
+        { "45", {45}, kBlue, {}, 0 },
+        { "46", {46}, kCyan, {}, 0 },
+        { "47", {47}, kMagenta, {}, 0 },
+        { "48", {48}, kGray, {}, 0 },
+        { "49", {49}, kBrownCyan, {}, 0 },
+//        { "51", {51}, kBlack, {}, 0 },
+//        { "52", {52}, kBlack, {}, 0 },
+//        { "53", {53}, kBlack, {}, 0 },
+//        { "54", {54}, kBlack, {}, 0 },
+        { "410", {410}, kRed, {}, 0 },
     };
 
     for (size_t i{0}; i < subCategories.size(); i++) {
@@ -786,6 +787,67 @@ std::vector<Data> getData(const std::string &fileName, const std::map<int, std::
     return data;
 
 }
+static std::optional<double> chemAKey(const Data& d) {
+    return d.chemResult.a;   // already optional<double>
+}
+
+std::array<std::vector<Data>, 6>
+divideInto6(const SubCategoryData& sc, double a_min, double a_max)
+{
+    std::array<std::vector<Data>, 6> buckets;
+    const double step = (a_max - a_min) / 6.0;
+
+    for (const auto& d : sc.data) {
+        auto a = chemAKey(d);
+        if (!a.has_value()) continue;
+        if (*a < a_min || *a > a_max) continue;
+
+        int idx = static_cast<int>((*a - a_min) / step);
+        if (idx >= 6) idx = 5;
+        if (idx < 0)  idx = 0;
+        buckets[idx].push_back(d);
+    }
+    return buckets;
+}
+
+// Sample up to n random elements from src (without replacement)
+static std::vector<Data>
+sampleN(const std::vector<Data>& src, std::size_t n, std::mt19937& rng)
+{
+    std::vector<Data> out;
+    const std::size_t take = std::min(n, src.size());
+    out.reserve(take);
+
+    if (take == src.size()) { out = src; return out; }
+
+    std::vector<std::size_t> idx(src.size());
+    for (std::size_t i = 0; i < idx.size(); ++i) idx[i] = i;
+
+    for (std::size_t i = 0; i < take; ++i) {
+        std::uniform_int_distribution<std::size_t> dist(i, idx.size() - 1);
+        std::swap(idx[i], idx[dist(rng)]);
+        out.push_back(src[idx[i]]);
+    }
+    return out;
+}
+
+// Up to 8 random Data entries from each of the 6 buckets
+std::vector<Data>
+randomFromBuckets(const std::array<std::vector<Data>, 6>& buckets,
+                  std::size_t perBucket = 8)
+{
+    static thread_local std::mt19937 rng{std::random_device{}()};
+
+    std::vector<Data> rnd;
+    rnd.reserve(buckets.size() * perBucket);
+    for (const auto& b : buckets) {
+        auto picked = sampleN(b, perBucket, rng);
+        rnd.insert(rnd.end(),
+                   std::make_move_iterator(picked.begin()),
+                   std::make_move_iterator(picked.end()));
+    }
+    return rnd;
+}
 
 void calculateSubCategoryParameters(const std::string &fileName,
                                     const std::map<int, std::string> &columnElement,
@@ -800,6 +862,36 @@ void calculateSubCategoryParameters(const std::string &fileName,
             }
         }
     }
+
+
+    double a_min =  std::numeric_limits<double>::infinity();
+    double a_max = -std::numeric_limits<double>::infinity();
+    for (const auto& d : subCategoriesData.at(0).data) {
+        if (d.chemResult.a) {
+            a_min = std::min(a_min, *d.chemResult.a);
+            a_max = std::max(a_max, *d.chemResult.a);
+        }
+    }
+
+    auto buckets = divideInto6(subCategoriesData.at(0), a_min, a_max);
+    auto rnd     = randomFromBuckets(buckets, 8);
+
+    subCategoriesData.clear();
+
+    subCategoriesData =
+    {
+        { "4", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
+    };
+
+    for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
+
+        subCategoriesData.at(ic).data.assign(rnd.begin(), rnd.end());
+        std::cout << rnd.size() << std::endl;
+        std::cout << "===================================" << std::endl;
+        std::cout << subCategoriesData.at(ic).data.size() << std::endl;
+    }
+
+
     std::vector<Point> points_;
 
     for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
@@ -926,24 +1018,25 @@ void calculateSubCategory(const std::string &fileName,
         if (subCategoriesData.at(ic).data.empty()) {
             continue;
         }
-        std::vector<double> parameters =
-        {
-            1.10805e+00,
-                4.42134e-01,
-                -7.24584e+00,
-                9.29053e+01,
-                7.87820e-01,
-                9.70413e-01,
-                8.19574e-01,
-        };
-        // for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
-        //     bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
-        //         return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
-        //     });
-        //     if (r) {
-        //         parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
-        //     }
-        // }
+//        std::vector<double> parameters =
+//        {
+//            1.10805e+00,
+//                4.42134e-01,
+//                -7.24584e+00,
+//                9.29053e+01,
+//                7.87820e-01,
+//                9.70413e-01,
+//                8.19574e-01,
+//        };
+         std::vector<double> parameters;
+         for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
+             bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
+                 return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
+             });
+             if (r) {
+                 parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
+             }
+         }
         if (parameters.empty()) {
             continue;
         }
@@ -1011,29 +1104,35 @@ int main()
 
     std::vector<SubCategoryData> subCategoriesData
     {
-        { "1", {1}, {} },
-        { "3", {3}, {} },
-        { "4", {4, 45, 48, 410}, {} },
-        { "6", {6}, {} },
-        { "41", {41}, {} },
-        { "42", {42}, {} },
-        { "43", {43}, {} },
-        { "44", {44}, {} },
-//        { "45", {45}, {} },
-        { "46", {46}, {} },
-        { "47", {47}, {} },
-//        { "48", {48}, {} },
-        { "49", {49}, {} },
-        { "51", {51}, {} },
-        { "52", {52}, {} },
-        { "53", {53}, {} },
-        { "54", {54}, {} },
-//        { "410", {410}, {} },
+        { "4", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
+//        { "1", {1}, {} },
+//        { "3", {3}, {} },
+//        { "4", {4, 45, 48, 410}, {} },
+//        { "6", {6}, {} },
+//        { "41", {41}, {} },
+//        { "42", {42}, {} },
+//        { "43", {43}, {} },
+//        { "44", {44}, {} },
+////        { "45", {45}, {} },
+//        { "46", {46}, {} },
+//        { "47", {47}, {} },
+////        { "48", {48}, {} },
+//        { "49", {49}, {} },
+//        { "51", {51}, {} },
+//        { "52", {52}, {} },
+//        { "53", {53}, {} },
+//        { "54", {54}, {} },
+////        { "410", {410}, {} },
     };
 
     std::vector<SubCategoryParameters> subCategoriesParameters;
 
     calculateSubCategoryParameters(fileName, columnElement, subCategoriesData, subCategoriesParameters);
+
+    if (subCategoriesParameters.empty()) {
+        std::cout << "subCategoriesParameters is empty" << std::endl;
+        return 1;
+    }
 
     for (const auto &item : subCategoriesParameters) {
         for (const auto &p : item.parameters) {
@@ -1042,29 +1141,31 @@ int main()
         std::cout << std::endl;
     }
 
-    const std::string fileName_check{"stroy_all/OF_data.newest_new_marking_check.csv"};
+//    const std::string fileName_check{"stroy_all/OF_data.cat4_ZI_new_marking.csv"};
+    const std::string fileName_check{"stroy_all/OF_data.all_new_marking.csv"};
     std::cout << fileName_check << std::endl;
 
     std::vector<SubCategoryData> subCategoriesDataCheck
         {
-         { "1", {1}, {} },
-         { "3", {3}, {} },
-         { "4", {4, 45, 48, 410}, {} },
-         { "6", {6}, {} },
-         { "41", {41}, {} },
-         { "42", {42}, {} },
-         { "43", {43}, {} },
-         { "44", {44}, {} },
-         //        { "45", {45}, {} },
-         { "46", {46}, {} },
-         { "47", {47}, {} },
-         //        { "48", {48}, {} },
-         { "49", {49}, {} },
-         { "51", {51}, {} },
-         { "52", {52}, {} },
-         { "53", {53}, {} },
-         { "54", {54}, {} },
-         //        { "410", {410}, {} },
+        { "4", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
+//        { "1", {1}, {} },
+//        { "3", {3}, {} },
+//        { "4", {4, 45, 48, 410}, {} },
+//        { "6", {6}, {} },
+//        { "41", {41}, {} },
+//        { "42", {42}, {} },
+//        { "43", {43}, {} },
+//        { "44", {44}, {} },
+////        { "45", {45}, {} },
+//        { "46", {46}, {} },
+//        { "47", {47}, {} },
+////        { "48", {48}, {} },
+//        { "49", {49}, {} },
+//        { "51", {51}, {} },
+//        { "52", {52}, {} },
+//        { "53", {53}, {} },
+//        { "54", {54}, {} },
+////        { "410", {410}, {} },
          };
 
     calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters);
