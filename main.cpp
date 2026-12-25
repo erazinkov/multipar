@@ -332,8 +332,8 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
                                [](const Point& a, const Point& b) {
                                 return a.y < b.y;
                                });
-    auto min{(*itMin).y * 0.5};
-    auto max{(*itMax).y * 1.5};
+    auto min{(*itMin).y * 0.25};
+    auto max{(*itMax).y * 1.75};
 
     std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 100, min, max, 100, min, max)};
     h2d_p.get()->SetStats(0);
@@ -350,7 +350,7 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
     ss << ";" + valueStr + "_{m}', %;" + valueStr + "_{c}, %";
     h2d_p.get()->SetTitle(ss.str().c_str());
 
-    const std::string psName_p{"output_p_" + valueStr + ".pdf"};
+    const std::string psName_p{"output_p_" + valueStr + "_grad" + ".pdf"};
     std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
     gPad->SetGrid();
     c_p.get()->Print((psName_p + '[').c_str());
@@ -478,7 +478,7 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value) {
 //        { "6", {6}, kBlack, {}, 0 },
         { "41", {41}, kRed, {}, 0 },
         { "42", {42}, kOrange, {}, 0 },
-        { "43", {43}, kYellow, {}, 0 },
+        { "43", {43}, kBlue, {}, 0 },
         { "44", {44}, kGreen, {}, 0 },
         { "45", {45}, kBlue, {}, 0 },
         { "46", {46}, kCyan, {}, 0 },
@@ -702,6 +702,396 @@ double getPredicatedValueByType(const FitResult &fr, const ChemResult::Type &typ
     return val;
 };
 
+void process(const std::vector<Point> &points, const ChemResult::Type &value, const std::vector<Point> &points_random) {
+    std::vector<Point> points_p;
+    const std::string valueStr{value == ChemResult::Type::A ? "A" : "W"};
+    points_p.insert(points_p.end(), points.cbegin(), points.cend());
+    std::unique_ptr<TGraphErrors> gr_p{new TGraphErrors(points_p.size())};
+    for (size_t i{0}; i < points_p.size(); i++) {
+        gr_p.get()->SetPoint(i, points_p.at(i).x, points_p.at(i).y);
+        // gr_p.get()->SetPointError(i, points_p.at(i).xErr, points_p.at(i).yErr);
+    }
+
+    {
+        std::ofstream ofs{"results.csv"};
+        if (ofs.is_open()) {
+            for (const auto &points_p_Item : points_p) {
+                ofs << points_p_Item.sample
+                    << " "
+                    << points_p_Item.subCategory
+                    << " "
+                    << points_p_Item.x
+                    << " "
+                    << points_p_Item.y
+                    << std::endl;
+            }
+            ofs.close();
+        }
+    }
+
+    gr_p.get()->SetMarkerSize(1.0);
+    gr_p.get()->SetMarkerStyle(21);
+
+    auto itMin = std::max_element(points_p.begin(), points_p.end(),
+                                  [](const Point& a, const Point& b) {
+                                return a.y > b.y;
+                                  });
+    auto itMax = std::max_element(points_p.begin(), points_p.end(),
+                               [](const Point& a, const Point& b) {
+                                return a.y < b.y;
+                               });
+    auto min{(*itMin).y * 0.25};
+    auto max{(*itMax).y * 1.75};
+
+    std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 100, min, max, 100, min, max)};
+    h2d_p.get()->SetStats(0);
+
+    auto doubleToString = [](double value, int precision = 2) {
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(precision) << value;
+        return oss.str();
+    };
+
+    std::ostringstream ss;
+    ss.str("");ss.clear();
+    // ss << "stdAbs=" << doubleToString(calculateStdAbsCon(points_p)) << ";" + valueStr + "_{m}', %;" + valueStr + "_{c}, %";
+    ss << ";" + valueStr + "_{m}', %;" + valueStr + "_{c}, %";
+    h2d_p.get()->SetTitle(ss.str().c_str());
+
+    const std::string psName_p{"output_p_" + valueStr + ".pdf"};
+    std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
+    gPad->SetGrid();
+    c_p.get()->Print((psName_p + '[').c_str());
+    h2d_p.get()->Draw();
+    std::unique_ptr<TLine> dLine{new TLine(min, min, max, max)};
+    dLine.get()->Draw("SAME");
+    gr_p.get()->Draw("P");
+
+    std::vector<double> xAvg_p;
+    for (const auto &item : points_p) {
+        xAvg_p.push_back(item.x);
+    }
+
+    std::cout << "Avgs: " << calculateAvg(xAvg_p) << " " << "Number: " << xAvg_p.size() << std::endl;
+
+//    findExcludedPoints(points_p, 1.0);
+
+    std::map<std::pair<std::string, Color_t>, std::vector<Point>> subRanks{
+        { std::make_pair(R"(ГБФ)", kBlue), {} }, // ГБФ
+        { std::make_pair(R"(СКВП)", kOrange), {} }, // СКВП
+        { std::make_pair(R"(ТИМАКС)", kGreen), {} }, // ТИМАКС
+        { std::make_pair(R"(ТСГЦ)", kRed), {} }, // ТСГЦ
+    };
+
+    for (size_t i{0}; i < points_p.size(); ++i) {
+        auto it = data_sample_rank.find(points_p.at(i).sample);
+        if (it != data_sample_rank.end()) {
+            for (auto &item : subRanks) {
+                std::regex pattern(item.first.first);
+                if (std::regex_search(it->second, pattern)) {
+                    TMarker m{points_p.at(i).x, points_p.at(i).y, 21};
+                    m.SetMarkerSize(1.5);
+                    m.SetMarkerColor(item.first.second);
+//                    m.DrawClone("SAME");
+                    item.second.push_back(points_p.at(i));
+                }
+            }
+        }
+    }
+
+
+
+    auto saveRanksToFile = [&](){
+        const auto fileName{"ranks.txt"};
+        std::ofstream ofs(fileName, std::ios::out);
+        if (ofs.is_open()) {
+            for (const auto &[key, value] : subRanks) {
+                ofs << key.first << " ";
+                for (const auto &item : value) {
+                    ofs << item.sample << " ";
+                }
+                ofs << std::endl;
+            }
+            ofs.close();
+        }
+    };
+
+//    saveRanksToFile();
+
+
+//    for (const auto &[key, value] : subRanks) {
+//        std::cout << key.first << " " << value.size() << std::endl;
+//    }
+
+
+
+
+    std::map<std::pair<std::string, Color_t>, std::vector<Point>> subPoints{
+//        { std::make_pair(R"(^\s*sample(?:1|2|172|173|174|175|184|185|186|187|224|264|267|329|331|334|336|338|339|455|469|471|472|473|476|478)\.\s*$)", kGreen), {} },
+//        { std::make_pair(R"(^\s*sample(?:37|38|39|40|63|64|65|66|77|78|79|80|81|82|109|116|117|118|119|232|237|238|239|252|253|254|255|287|290|293|327|382|386|389|391|392|414|415|416|417|419|423|500|501|502|503|505|508|510|512|514|515|536|537_\d+|539|542|551|565|566)\.\s*$)", kRed) , {} }
+//        { std::make_pair(R"(sample(175|176_1|17[7-9]|18[0-7]|22[4-9]|23[0-2]|230_1|23[7-9]|24[0-3]|25[2-5]|264|267)\.)", kGreen), {} }, // grad
+//        { std::make_pair(R"(sample(27[4-9]|28[0-3]|287|290|293|29[6-9]|30[0-5]|308|311|313|31[5-6]|318|32[1-3]|32[5-9]|33[0-1]|334|336|33[8-9]|34[1-4]|34[8-9]|35[0-4]|357|363|36[5-6]|369|371|38[1-9]|39[0-5]|39[8-9]|40[0-1])\.)", kRed), {} },
+    };
+
+     auto sampleToLabel = [](const std::string &sample){
+         auto pos{sample.find_first_of(".")};
+         auto label{sample};
+         if (pos != std::string::npos) {
+             label.erase(pos, 1);
+         }
+         const std::string subStr{"sample"};
+         pos = label.find(subStr);
+         if (pos != std::string::npos) {
+             label = label.erase(pos, subStr.length());
+         }
+         return label;
+     };
+
+     for (size_t i{0}; i < points_p.size(); ++i) {
+//         auto it = data_sample_rank.find(points_p.at(i).sample);
+//         if (it != data_sample_rank.end()) {
+//             std::cout << it->second << std::endl;
+//         }
+         for (auto &item : subPoints) {
+             std::regex pattern(item.first.first);
+             if (std::regex_search(points_p.at(i).sample, pattern)) {
+
+                 TLatex l(points_p.at(i).x, points_p.at(i).y + 1.25 * points_p.at(i).xErr, sampleToLabel(points_p.at(i).sample).c_str());
+                 l.SetTextAngle(90);
+                 l.SetTextAlign(12);
+                 l.SetTextSize(0.02);
+//                 l.DrawClone("SAME");
+                 TMarker m{points_p.at(i).x, points_p.at(i).y, 21};
+                 m.SetMarkerSize(1.25);
+                 m.SetMarkerColor(item.first.second);
+                 m.DrawClone("SAME");
+                 item.second.push_back(points_p.at(i));
+             }
+         }
+     }
+
+    struct SubCategory {
+        std::string title;
+        std::vector<uint> flags;
+        Color_t color;
+        std::vector<Point> points;
+        double offset;
+    };
+    std::vector<SubCategory> subCategories
+    {
+//        { "1", {1}, kBlack, {}, 0 },
+//        { "3", {3}, kBlack, {}, 0 },
+        { "*", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, kBlack, {}, 0 },
+        { "4, 45, 48, 410", {4, 45, 48, 410}, kGray, {}, 0 },
+//        { "6", {6}, kBlack, {}, 0 },
+        { "41", {41}, kRed, {}, 0 },
+        { "42", {42}, kOrange, {}, 0 },
+        { "43", {43}, kBlue, {}, 0 },
+        { "44", {44}, kGreen, {}, 0 },
+        { "45", {45}, kBlue, {}, 0 },
+        { "46", {46}, kCyan, {}, 0 },
+        { "47", {47}, kMagenta, {}, 0 },
+        { "48", {48}, kGray, {}, 0 },
+        { "49", {49}, kBrownCyan, {}, 0 },
+//        { "51", {51}, kBlack, {}, 0 },
+//        { "52", {52}, kBlack, {}, 0 },
+//        { "53", {53}, kBlack, {}, 0 },
+//        { "54", {54}, kBlack, {}, 0 },
+        { "410", {410}, kRed, {}, 0 },
+    };
+
+    for (size_t i{0}; i < subCategories.size(); i++) {
+        for (size_t j{0}; j < points_p.size(); ++j) {
+            if (std::find(subCategories.at(i).flags.begin(), subCategories.at(i).flags.end(), points_p.at(j).subCategory) != subCategories.at(i).flags.end()) {
+                Point p_ = points_p.at(j);
+//                p_.x = p_.x + subCategories.at(i).offset;
+                subCategories.at(i).points.emplace_back(p_);
+//                subCategories.at(i).points.emplace_back(points_p.at(j));
+            }
+        }
+    }
+
+
+    subCategories.push_back(
+                { "random", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, kBlack, points_random, 0 }
+                );
+
+    for (const auto &subCategoriesItem : subCategories) {
+        std::cout << subCategoriesItem.title << " " << subCategoriesItem.points.size() << std::endl;
+
+        for (const auto &pointsItem : subCategoriesItem.points) {
+            TLatex l(pointsItem.x, pointsItem.y + 1.25 * pointsItem.xErr, sampleToLabel(pointsItem.sample).c_str());
+            l.SetTextAngle(90);
+            l.SetTextAlign(12);
+            l.SetTextSize(0.02);
+    //        l.DrawClone("SAME");
+            TMarker m{pointsItem.x, pointsItem.y, 21};
+            m.SetMarkerSize(1.5);
+            if (subCategoriesItem.title == "random") {
+                m.SetMarkerSize(1.25);
+                m.SetMarkerStyle(55);
+            }
+            m.SetMarkerColor(subCategoriesItem.color);
+            m.DrawClone("SAME");
+        }
+    }
+
+    struct StatisticsValue {
+        std::string title;
+        std::string value;
+    };
+
+    struct Statistics {
+        std::string title;
+        Color_t color;
+        std::vector<StatisticsValue> values;
+    };
+
+    std::vector<Statistics> statistics;
+    for (const auto &subCategoriesItem : subCategories) {
+        if (subCategoriesItem.points.size() < 3) {
+            continue;
+        }
+        Statistics s;
+        s.title = subCategoriesItem.title;
+        s.color = subCategoriesItem.color;
+        s.values.push_back({"#", subCategoriesItem.title});
+        s.values.push_back({"n", doubleToString(subCategoriesItem.points.size(), 0)});
+        auto avgXY{calculateAvgXY(subCategoriesItem.points)};
+        s.values.push_back({"avgX", doubleToString(avgXY.first, 5)});
+        s.values.push_back({"avgY", doubleToString(avgXY.second, 5)});
+        s.values.push_back({"avgY-avgX", doubleToString(avgXY.second - avgXY.first, 5)});
+        s.values.push_back({"stdAbs", doubleToString(calculateStdAbsCon(subCategoriesItem.points), 5)});
+        s.values.push_back({"r", doubleToString(calculateCorr(subCategoriesItem.points), 5)});
+
+        statistics.emplace_back(s);
+    }
+
+    std::ofstream ofs{"statistics.csv"};
+    if (ofs.is_open()) {
+        for (const auto &statisticsValuesItem : statistics.front().values) {
+            ofs << statisticsValuesItem.title.c_str() << " ";
+        }
+        ofs << std::endl;
+        for (const auto& statisticsItem : statistics) {
+            for (const auto &statisticsValuesItem : statisticsItem.values) {
+                ofs << statisticsValuesItem.value.c_str() << " ";
+            }
+            ofs << std::endl;
+        }
+        ofs.close();
+    }
+
+    if (!statistics.empty()) {
+        double yRow = 0.85;
+        double xCol = 0.15;
+        double colWidth = 0.1;
+        for (const auto &statisticsValuesItem : statistics.front().values) {
+            TLatex *t = new TLatex(xCol, yRow, statisticsValuesItem.title.c_str());
+            t->SetTextAlign(22);   // 2 = center horizontally, 2 = center vertically
+            t->SetTextSize(0.02);
+            t->SetNDC();
+            t->Draw();
+            xCol += colWidth;
+        }
+        yRow -= 0.025;
+        for (const auto& statisticsItem : statistics) {
+            double xCol = 0.15;
+            for (const auto &statisticsValuesItem : statisticsItem.values) {
+                TLatex *t = new TLatex(xCol, yRow, statisticsValuesItem.value.c_str());
+                t->SetTextColor(statisticsItem.color);
+                t->SetTextAlign(22);   // 2 = center horizontally, 2 = center vertically
+                t->SetTextSize(0.02);
+                t->SetNDC();
+                t->Draw();
+                xCol += colWidth;
+            }
+            yRow -= 0.025;
+        }
+    }
+
+
+
+    c_p.get()->Print(psName_p.c_str());
+    c_p.get()->Print((psName_p + ']').c_str());
+    c_p.get()->Close();
+
+    {
+        const std::string psName_p{"output_measurement.pdf"};
+        std::unique_ptr<TCanvas> c_p{new TCanvas("c_p", "c_p", 1024, 960)};
+        gPad->SetGrid();
+        c_p.get()->Print((psName_p + '[').c_str());
+        for (const auto &subCategoriesItem : subCategories) {
+            if (subCategoriesItem.points.size() < 3) {
+                continue;
+            }
+            std::cout << subCategoriesItem.title << " " << subCategoriesItem.points.size() << std::endl;
+            auto itMin = std::max_element(subCategoriesItem.points.begin(), subCategoriesItem.points.end(),
+                                      [](const Point& a, const Point& b) {
+                                    return a.y > b.y;
+                                      });
+            auto itMax = std::max_element(subCategoriesItem.points.begin(), subCategoriesItem.points.end(),
+                                   [](const Point& a, const Point& b) {
+                                    return a.y < b.y;
+                                   });
+            auto min{(*itMin).y * 0.5};
+            auto max{(*itMax).y * 1.5};
+            auto xMin = 0;
+            auto xMax = subCategoriesItem.points.size() + 1;
+
+            std::unique_ptr<TH2D> h2d_p{new TH2D("h2d_p", "h2d_p", 100, xMin, xMax, 100, min, max)};
+            h2d_p.get()->SetStats(0);
+
+            std::ostringstream ss;
+            ss.str("");ss.clear();
+            ss << subCategoriesItem.title << ";Meas (number);A_{pre}/#color[2]{A_{chem}} (%)";
+            h2d_p.get()->SetTitle(ss.str().c_str());
+            h2d_p.get()->Draw();
+
+//            std::unique_ptr<TLine> dLine{new TLine(min, min, max, max)};
+//            dLine.get()->Draw("SAME");
+//            gr_p.get()->Draw("P");
+
+            TGraph gr;
+            TGraph gr_;
+            double xx{0.0};
+            for (const auto &pointsItem : subCategoriesItem.points) {
+                ++xx;
+                gr.SetPoint(xx - 1, xx, pointsItem.y);
+                gr_.SetPoint(xx - 1, xx, pointsItem.x);
+                gr.SetLineColor(kRed);
+                gr_.SetLineColor(subCategoriesItem.color);
+                gr.SetMarkerColor(kRed);
+                gr_.SetMarkerColor(subCategoriesItem.color);
+                gr.SetMarkerStyle(21);
+                gr_.SetMarkerStyle(21);
+                gr.SetMarkerSize(1.5);
+                gr_.SetMarkerSize(1.5);
+//                TLatex l(pointsItem.x, pointsItem.y + 1.25 * pointsItem.xErr, sampleToLabel(pointsItem.sample).c_str());
+//                l.SetTextAngle(90);
+//                l.SetTextAlign(12);
+//                l.SetTextSize(0.02);
+//            //        l.DrawClone("SAME");
+//                TMarker m{xx, pointsItem.y, 21};
+//                m.SetMarkerSize(1.5);
+//                m.SetMarkerColor(subCategoriesItem.color);
+//                m.DrawClone("SAME");
+//                TMarker m_{xx, pointsItem.x, 21};
+//                m_.SetMarkerSize(1.5);
+//                m_.SetMarkerColor(kRed);
+//                m_.DrawClone("SAME");
+            }
+            gr.Draw("PL SAME");
+            gr_.Draw("PL SAME");
+            h2d_p->GetXaxis()->SetRangeUser(xMin, xMax);
+            h2d_p->GetYaxis()->SetRangeUser(min, max);
+            c_p.get()->Print(psName_p.c_str());
+        }
+
+        c_p.get()->Print((psName_p + ']').c_str());
+        c_p.get()->Close();
+    }
+}
 
 std::vector<Point> getPredicatedPointsByType(const std::map<std::string, Data> &data, const ChemResult::Type &type, TF1 *f) {
     std::vector<Point> points;
@@ -852,7 +1242,8 @@ randomFromBuckets(const std::array<std::vector<Data>, 6>& buckets,
 void calculateSubCategoryParameters(const std::string &fileName,
                                     const std::map<int, std::string> &columnElement,
                                     std::vector<SubCategoryData> &subCategoriesData,
-                                    std::vector<SubCategoryParameters> &subCategoriesParameters) {
+                                    std::vector<SubCategoryParameters> &subCategoriesParameters,
+                                    SubCategoryData &randomSubCategoryData) {
     auto data_{getData(fileName, columnElement)};
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
@@ -880,8 +1271,13 @@ void calculateSubCategoryParameters(const std::string &fileName,
 
     subCategoriesData =
     {
-        { "4", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
+        { "*", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
     };
+
+    randomSubCategoryData.title = "random";
+    randomSubCategoryData.flags = {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410};
+    randomSubCategoryData.data.assign(rnd.begin(), rnd.end());
+
 
     for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
 
@@ -893,6 +1289,7 @@ void calculateSubCategoryParameters(const std::string &fileName,
 
 
     std::vector<Point> points_;
+    std::vector<Point> points_w_;
 
     for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
         std::map<std::string, Data> data;
@@ -981,6 +1378,10 @@ void calculateSubCategoryParameters(const std::string &fileName,
             points_.insert(points_.end(), points_p_a.begin(), points_p_a.end());
             std::vector<double> parameters_vector(f->GetParameters(), f->GetParameters() + 7);
             subCategoriesParameters.emplace_back<SubCategoryParameters>({ subCategoriesData.at(ic).flags, parameters_vector });
+
+            std::vector<Point> points_p_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
+            std::cout << "points_p_w ====== " <<  points_p_w.size() << std::endl;
+            points_w_.insert(points_w_.end(), points_p_w.begin(), points_p_w.end());
     }
 
     for (const auto &item : subCategoriesParameters) {
@@ -997,12 +1398,14 @@ void calculateSubCategoryParameters(const std::string &fileName,
 
 
         process(points_, ChemResult::Type::A);// !!!
+        process(points_w_, ChemResult::Type::W);// !!!
 }
 
 void calculateSubCategory(const std::string &fileName,
                           const std::map<int, std::string> &columnElement,
                           std::vector<SubCategoryData> &subCategoriesData,
-                          const std::vector<SubCategoryParameters> &subCategoriesParameters) {
+                          const std::vector<SubCategoryParameters> &subCategoriesParameters,
+                          const SubCategoryData &randomSubCategoryData) {
     auto data_{getData(fileName, columnElement)};
 
     for (size_t i{0}; i < subCategoriesData.size(); i++) {
@@ -1013,6 +1416,10 @@ void calculateSubCategory(const std::string &fileName,
         }
     }
     std::vector<Point> points_;
+    std::vector<Point> points_random_;
+
+    std::vector<Point> points_w_;
+    std::vector<Point> points_random_w_;
 
     for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
         if (subCategoriesData.at(ic).data.empty()) {
@@ -1078,13 +1485,31 @@ void calculateSubCategory(const std::string &fileName,
             }
         };
         setInitialParameters(f.get());
-
+        if (ic == 0) {
+            std::map<std::string, Data> data;
+            uint idx{0};
+            for (const auto& d : randomSubCategoryData.data) {
+                data[d.sample] = d;
+                data[d.sample].idx = idx;
+                idx++;
+            }
+            std::vector<Point> points_random{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
+            points_random_.insert(points_.end(), points_random.begin(), points_random.end());
+            std::vector<Point> points_random_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
+            points_random_w_.insert(points_w_.end(), points_random_w.begin(), points_random_w.end());
+        }
         std::vector<Point> points_p_a{getPredicatedPointsByType(data, ChemResult::Type::A, f.get())};
         std::cout << "points_p_a ====== " <<  points_p_a.size() << std::endl;
         points_.insert(points_.end(), points_p_a.begin(), points_p_a.end());
+        std::vector<Point> points_p_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
+        std::cout << "points_p_w ====== " <<  points_p_w.size() << std::endl;
+        points_w_.insert(points_w_.end(), points_p_w.begin(), points_p_w.end());
     }
 
-    process(points_, ChemResult::Type::A);// !!!
+
+
+    process(points_, ChemResult::Type::A, points_random_);// !!!
+    process(points_w_, ChemResult::Type::W, points_random_w_);// !!!
 }
 
 int main()
@@ -1127,7 +1552,8 @@ int main()
 
     std::vector<SubCategoryParameters> subCategoriesParameters;
 
-    calculateSubCategoryParameters(fileName, columnElement, subCategoriesData, subCategoriesParameters);
+    SubCategoryData randomSubCategoryData;
+    calculateSubCategoryParameters(fileName, columnElement, subCategoriesData, subCategoriesParameters, randomSubCategoryData);
 
     if (subCategoriesParameters.empty()) {
         std::cout << "subCategoriesParameters is empty" << std::endl;
@@ -1168,7 +1594,7 @@ int main()
 ////        { "410", {410}, {} },
          };
 
-    calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters);
+    calculateSubCategory(fileName_check, columnElement, subCategoriesDataCheck, subCategoriesParameters, randomSubCategoryData);
 
 
 
