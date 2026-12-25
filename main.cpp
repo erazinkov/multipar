@@ -729,6 +729,8 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value, co
         }
     }
 
+    return;
+
     gr_p.get()->SetMarkerSize(1.0);
     gr_p.get()->SetMarkerStyle(21);
 
@@ -1034,8 +1036,12 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value, co
                                    [](const Point& a, const Point& b) {
                                     return a.y < b.y;
                                    });
-            auto min{(*itMin).y * 0.5};
-            auto max{(*itMax).y * 1.5};
+//            auto min{(*itMin).y * 0.5};
+//            auto max{(*itMax).y * 1.5};
+
+            auto min{-5.0};
+            auto max{5.0};
+
             auto xMin = 0;
             auto xMax = subCategoriesItem.points.size() + 1;
 
@@ -1057,7 +1063,7 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value, co
             double xx{0.0};
             for (const auto &pointsItem : subCategoriesItem.points) {
                 ++xx;
-                gr.SetPoint(xx - 1, xx, pointsItem.y);
+                gr.SetPoint(xx - 1, xx, pointsItem.y - pointsItem.x);
                 gr_.SetPoint(xx - 1, xx, pointsItem.x);
                 gr.SetLineColor(kRed);
                 gr_.SetLineColor(subCategoriesItem.color);
@@ -1082,7 +1088,7 @@ void process(const std::vector<Point> &points, const ChemResult::Type &value, co
 //                m_.DrawClone("SAME");
             }
             gr.Draw("PL SAME");
-            gr_.Draw("PL SAME");
+//            gr_.Draw("PL SAME");
             h2d_p->GetXaxis()->SetRangeUser(xMin, xMax);
             h2d_p->GetYaxis()->SetRangeUser(min, max);
             c_p.get()->Print(psName_p.c_str());
@@ -1182,7 +1188,7 @@ static std::optional<double> chemAKey(const Data& d) {
 }
 
 std::array<std::vector<Data>, 6>
-divideInto6(const SubCategoryData& sc, double a_min, double a_max)
+divideInto6_A(const SubCategoryData& sc, double a_min, double a_max)
 {
     std::array<std::vector<Data>, 6> buckets;
     const double step = (a_max - a_min) / 6.0;
@@ -1193,6 +1199,29 @@ divideInto6(const SubCategoryData& sc, double a_min, double a_max)
         if (*a < a_min || *a > a_max) continue;
 
         int idx = static_cast<int>((*a - a_min) / step);
+        if (idx >= 6) idx = 5;
+        if (idx < 0)  idx = 0;
+        buckets[idx].push_back(d);
+    }
+    return buckets;
+}
+
+static std::optional<double> chemWKey(const Data& d) {
+    return d.chemResult.w;   // already optional<double>
+}
+
+std::array<std::vector<Data>, 6>
+divideInto6_W(const SubCategoryData& sc, double w_min, double w_max)
+{
+    std::array<std::vector<Data>, 6> buckets;
+    const double step = (w_max - w_min) / 6.0;
+
+    for (const auto& d : sc.data) {
+        auto w = chemWKey(d);
+        if (!w.has_value()) continue;
+        if (*w < w_min || *w > w_max) continue;
+
+        int idx = static_cast<int>((*w - w_min) / step);
         if (idx >= 6) idx = 5;
         if (idx < 0)  idx = 0;
         buckets[idx].push_back(d);
@@ -1264,8 +1293,51 @@ void calculateSubCategoryParameters(const std::string &fileName,
         }
     }
 
-    auto buckets = divideInto6(subCategoriesData.at(0), a_min, a_max);
-    auto rnd     = randomFromBuckets(buckets, 8);
+    auto buckets_A = divideInto6_A(subCategoriesData.at(0), a_min, a_max);
+    auto rnd_A     = randomFromBuckets(buckets_A, 8);
+
+    double w_min =  std::numeric_limits<double>::infinity();
+    double w_max = -std::numeric_limits<double>::infinity();
+    for (const auto& d : subCategoriesData.at(0).data) {
+        if (d.chemResult.w) {
+            w_min = std::min(w_min, *d.chemResult.w);
+            w_max = std::max(w_max, *d.chemResult.w);
+        }
+    }
+
+    auto buckets_W = divideInto6_W(subCategoriesData.at(0), w_min, w_max);
+    auto rnd_W     = randomFromBuckets(buckets_W, 8);
+
+    std::vector<Data> rnd;
+    rnd.reserve(rnd_A.size() + rnd_W.size());
+
+    std::unordered_set<std::string> seen;
+    seen.reserve(rnd_A.size() + rnd_W.size());
+
+    auto addUnique = [&](const std::vector<Data>& src) {
+        for (const auto& d : src) {
+            if (seen.insert(d.sample).second) {
+                rnd.push_back(d);
+            }
+        }
+    };
+
+    addUnique(rnd_A);
+    addUnique(rnd_W);
+
+    std::ofstream ofs{"random.csv"};
+    if (ofs.is_open()) {
+        ofs << "fileName" << " " << "A" << " " << "W" << std::endl;
+        for (const auto &rndItem : rnd) {
+            ofs << rndItem.sample
+                << " "
+                << (rndItem.chemResult.a.has_value() ? rndItem.chemResult.a.value() : -1)
+                << " "
+                << (rndItem.chemResult.w.has_value() ? rndItem.chemResult.w.value() : -1)
+                << std::endl;
+        }
+        ofs.close();
+    }
 
     subCategoriesData.clear();
 
@@ -1276,12 +1348,12 @@ void calculateSubCategoryParameters(const std::string &fileName,
 
     randomSubCategoryData.title = "random";
     randomSubCategoryData.flags = {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410};
-    randomSubCategoryData.data.assign(rnd.begin(), rnd.end());
+    randomSubCategoryData.data.insert(randomSubCategoryData.data.end(), rnd.begin(), rnd.end());
 
 
     for (size_t ic{0}; ic < subCategoriesData.size(); ic++) {
 
-        subCategoriesData.at(ic).data.assign(rnd.begin(), rnd.end());
+        subCategoriesData.at(ic).data.insert(subCategoriesData.at(ic).data.end(), rnd.begin(), rnd.end());
         std::cout << rnd.size() << std::endl;
         std::cout << "===================================" << std::endl;
         std::cout << subCategoriesData.at(ic).data.size() << std::endl;
@@ -1325,14 +1397,25 @@ void calculateSubCategoryParameters(const std::string &fileName,
 
             FitFunction1 fObj(points, points_a.size());
             std::unique_ptr<TF1> f{new TF1("f", fObj, points.front().x, points.back().x, 7)};
+
+//            const std::vector<double> parameters = {
+//                  1.55468e+00,
+//                  7.55269e-01,
+//                 -1.22767e+01,
+//                  1.05060e+02,
+//                  6.69100e-01,
+//                  1.17662e+00,
+//                  0.00000e+00
+//            };
+
             const std::vector<double> parameters = {
-                  1.55468e+00,
-                  7.55269e-01,
-                 -1.22767e+01,
-                  1.05060e+02,
-                  6.69100e-01,
-                  1.17662e+00,
-                  0.00000e+00
+            1.11315e+00,
+            3.50684e-01,
+           -8.04561e+00,
+            1.13223e+02,
+            1.01421e+00,
+            1.19799e+00,
+            1.32092e+00
             };
 
             auto setInitialParameters = [&parameters](TF1 *f){
@@ -1358,7 +1441,7 @@ void calculateSubCategoryParameters(const std::string &fileName,
 
             f.get()->SetNpx(10 * static_cast<int>(points.size()));
 
-            gr.get()->Fit(f.get(), "R");
+//            gr.get()->Fit(f.get(), "R");
 
             TMarker bM{points_a.back().x + 0.5, TMath::MinElement(gr.get()->GetN(), gr.get()->GetY()) + 5.0, 20};
             bM.SetMarkerSize(1.5);
@@ -1397,8 +1480,8 @@ void calculateSubCategoryParameters(const std::string &fileName,
 //        std::vector<Point> points_p_w{getPredicatedPointsByType(data, ChemResult::Type::W, f.get())};
 
 
-        process(points_, ChemResult::Type::A);// !!!
-        process(points_w_, ChemResult::Type::W);// !!!
+//        process(points_, ChemResult::Type::A);// !!!
+//        process(points_w_, ChemResult::Type::W);// !!!
 }
 
 void calculateSubCategory(const std::string &fileName,
@@ -1508,7 +1591,7 @@ void calculateSubCategory(const std::string &fileName,
 
 
 
-    process(points_, ChemResult::Type::A, points_random_);// !!!
+//    process(points_, ChemResult::Type::A, points_random_);// !!!
     process(points_w_, ChemResult::Type::W, points_random_w_);// !!!
 }
 
@@ -1568,7 +1651,8 @@ int main()
     }
 
 //    const std::string fileName_check{"stroy_all/OF_data.cat4_ZI_new_marking.csv"};
-    const std::string fileName_check{"stroy_all/OF_data.all_new_marking.csv"};
+//    const std::string fileName_check{"stroy_all/OF_data.all_new_marking_check.csv"};
+    const std::string fileName_check{"stroy_all/OF_data.Б7-2.csv"};
     std::cout << fileName_check << std::endl;
 
     std::vector<SubCategoryData> subCategoriesDataCheck
