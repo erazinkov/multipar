@@ -1508,6 +1508,26 @@ void calculateSubCategory(const std::string &fileName,
         if (subCategoriesData.at(ic).data.empty()) {
             continue;
         }
+//        //"cat40_43_1"
+//                std::vector<double> parameters = {
+//                1.10805e+00,
+//                 4.42134e-01,
+//                -7.24584e+00,
+//                 9.29053e+01,
+//                 7.87820e-01,
+//                 9.70413e-01,
+//                 8.19574e-01,
+//            };
+        //"cat40_43_2"
+                 std::vector<double> parameters = {
+                            1.11315e+00,
+                            3.50684e-01,
+                           -8.04561e+00,
+                            1.13223e+02,
+                            1.01421e+00,
+                            1.19799e+00,
+                            1.32092e+00,
+                    };
 //        std::vector<double> parameters =
 //        {
 //            1.10805e+00,
@@ -1518,15 +1538,15 @@ void calculateSubCategory(const std::string &fileName,
 //                9.70413e-01,
 //                8.19574e-01,
 //        };
-         std::vector<double> parameters;
-         for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
-             bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
-                 return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
-             });
-             if (r) {
-                 parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
-             }
-         }
+//         std::vector<double> parameters;
+//         for (size_t ip{0}; ip < subCategoriesParameters.size(); ip++) {
+//             bool r = std::any_of(subCategoriesData.at(ic).flags.begin(), subCategoriesData.at(ic).flags.end(), [&](const auto& x) {
+//                 return std::find(subCategoriesParameters.at(ip).flags.begin(), subCategoriesParameters.at(ip).flags.end(), x) != subCategoriesParameters.at(ip).flags.end();
+//             });
+//             if (r) {
+//                 parameters.assign(subCategoriesParameters.at(ip).parameters.begin(), subCategoriesParameters.at(ip).parameters.end());
+//             }
+//         }
         if (parameters.empty()) {
             continue;
         }
@@ -1591,8 +1611,8 @@ void calculateSubCategory(const std::string &fileName,
 
 
 
-//    process(points_, ChemResult::Type::A, points_random_);// !!!
-    process(points_w_, ChemResult::Type::W, points_random_w_);// !!!
+    process(points_, ChemResult::Type::A, points_random_);// !!!
+//    process(points_w_, ChemResult::Type::W, points_random_w_);// !!!
 }
 
 int main()
@@ -1651,13 +1671,15 @@ int main()
     }
 
 //    const std::string fileName_check{"stroy_all/OF_data.cat4_ZI_new_marking.csv"};
-//    const std::string fileName_check{"stroy_all/OF_data.all_new_marking_check.csv"};
-    const std::string fileName_check{"stroy_all/OF_data.Б7-2.csv"};
+    const std::string fileName_check{"stroy_all/OF_data.all_new_marking_check.csv"};
+//    const std::string fileName_check{"stroy_all/OF_data.Б7-2.csv"};
     std::cout << fileName_check << std::endl;
 
     std::vector<SubCategoryData> subCategoriesDataCheck
         {
-        { "4", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
+//        { "4", {4, 41, 42, 43, 44, 45, 46, 47, 48, 49, 410}, {} },
+        { "4", {46, 47, 410}, {} },
+//        { "4", {4, 41, 42, 43, 44, 45, 48, 49}, {} },
 //        { "1", {1}, {} },
 //        { "3", {3}, {} },
 //        { "4", {4, 45, 48, 410}, {} },
